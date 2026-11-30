@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ethers Vanity Wallet Generator (Web Worker)</title>
+  <title>Ethers Vanity Wallet Generator (Multi-Worker)</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -107,17 +107,56 @@
       line-height: 1.5;
       border: 1px solid #334155;
       word-break: break-all;
-      max-height: 540px;
+      max-height: 560px;
       overflow-y: auto;
     }
     .highlight {
       color: #4ade80;
       font-weight: bold;
     }
+    .info {
+      color: #38bdf8;
+      font-weight: bold;
+    }
     .warn {
       color: #facc15;
     }
     .muted {
+      color: #94a3b8;
+    }
+    .odds-panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 10px 0;
+    }
+    .odds-bar-wrap {
+      position: relative;
+      height: 10px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 8px 0 4px;
+    }
+    .odds-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8 50%, #4ade80 75%);
+      transition: width 0.15s ease-out;
+    }
+    .odds-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #facc15;
+      opacity: 0.85;
+    }
+    .odds-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
       color: #94a3b8;
     }
     .matches-list {
@@ -197,11 +236,11 @@
     <div class="controls">
       <label>
         Prefix (Hex)
-        <input type="text" id="prefixInput" value="c" placeholder="e.g. c9" />
+        <input type="text" id="prefixInput" value="c9" placeholder="e.g. c9" />
       </label>
       <label>
         Suffix (Hex)
-        <input type="text" id="suffixInput" value="8" placeholder="e.g. 8f" />
+        <input type="text" id="suffixInput" value="8f" placeholder="e.g. 8f" />
       </label>
       <label>
         Matches Target
@@ -248,7 +287,7 @@
   <script type="module">
     import { formatEther, formatUnits, isAddress } from "https://esm.sh/ethers@6.13.4";
 
-    const STORAGE_KEY = "vanityWalletScanState_v3";
+    const STORAGE_KEY = "vanityWalletScanState_v4";
     const DEFAULT_TARGET_MATCHES = 100;
 
     const startBtn = document.getElementById("startBtn");
@@ -263,7 +302,7 @@
     const etherscanApiKeyInput = document.getElementById("etherscanApiKeyInput");
     const caseSensitiveInput = document.getElementById("caseSensitiveInput");
 
-    let worker = null;
+    let workers = [];
     let isRunning = false;
     let isCheckingBalances = false;
     let currentMatches = [];
@@ -277,12 +316,96 @@
       checkBalancesBtn.disabled = isCheckingBalances || currentMatches.length === 0;
     }
 
-    function detectBatchSize() {
-      const isMobileDevice =
+    function isMobileDevice() {
+      return Boolean(
         (navigator.userAgentData && navigator.userAgentData.mobile) ||
         /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 900);
-      return isMobileDevice ? 500 : 1000;
+        (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 900)
+      );
+    }
+
+    function detectWorkerConfig() {
+      const mobile = isMobileDevice();
+      const hwCores = Number(navigator.hardwareConcurrency) || 2;
+      const workerCount = mobile
+        ? Math.min(Math.max(1, hwCores), 4)
+        : Math.min(Math.max(1, hwCores), 8);
+      const batchSize = mobile ? 1500 : 3000;
+      return {
+        workerCount,
+        batchSize,
+        deviceLabel: mobile ? "Phone/Mobile" : "Laptop/Desktop"
+      };
+    }
+
+    function computeProbabilityStats(prefix, suffix, caseSensitive, attempts, targetMatches) {
+      const totalChars = prefix.length + suffix.length;
+      const letterCount = caseSensitive
+        ? (prefix + suffix).replace(/[^a-fA-F]/g, "").length
+        : 0;
+
+      const oddsDenominator = Math.pow(16, totalChars) * Math.pow(2, letterCount);
+      const attemptsFor50Pct = Math.max(1, Math.round(oddsDenominator * Math.LN2));
+      const attemptsFor75Pct = Math.max(1, Math.round(oddsDenominator * Math.log(4)));
+
+      // Exact cumulative probability of finding >= 1 match after `attempts` checks:
+      // 1 - (1 - 1/D)^N = 1 - exp(N * ln(1 - 1/D))
+      let hitChancePct = 0;
+      if (attempts > 0) {
+        if (oddsDenominator <= 1) {
+          hitChancePct = 100;
+        } else {
+          const logMiss = attempts * Math.log1p(-1 / oddsDenominator);
+          hitChancePct = (1 - Math.exp(logMiss)) * 100;
+        }
+      }
+
+      return {
+        oddsDenominator,
+        attemptsFor50Pct,
+        attemptsFor75Pct,
+        hitChancePct: Math.min(100, Math.max(0, hitChancePct)),
+        expectedTotalAttempts: Math.round(oddsDenominator * targetMatches)
+      };
+    }
+
+    function renderProbabilityPanel(prefix, suffix, caseSensitive, attempts, targetMatches) {
+      const stats = computeProbabilityStats(prefix, suffix, caseSensitive, attempts, targetMatches);
+      const pctDisplay = stats.hitChancePct >= 99.95 && stats.hitChancePct < 100
+        ? "99.99%"
+        : `${stats.hitChancePct.toFixed(1)}%`;
+
+      let milestoneBadge = `<span class="muted">Building toward 50% milestone...</span>`;
+      if (stats.hitChancePct >= 75) {
+        milestoneBadge = `<span class="highlight">Passed 75% Milestone!</span>`;
+      } else if (stats.hitChancePct >= 50) {
+        milestoneBadge = `<span class="info">Passed 50% Milestone (heading to 75%)</span>`;
+      }
+
+      return `
+        <div class="odds-panel">
+          <div>
+            <strong>1-Match Hit Chance:</strong> <span class="${stats.hitChancePct >= 75 ? "highlight" : stats.hitChancePct >= 50 ? "info" : "warn"}">${pctDisplay}</span>
+            &nbsp;|&nbsp; ${milestoneBadge}
+          </div>
+          <div class="muted" style="font-size: 0.8rem; margin-top: 2px;">
+            Single-check odds: <strong>1 in ${stats.oddsDenominator.toLocaleString()}</strong>
+            &nbsp;•&nbsp; <strong>50%</strong> at ${stats.attemptsFor50Pct.toLocaleString()}
+            &nbsp;•&nbsp; <strong>75%</strong> at ${stats.attemptsFor75Pct.toLocaleString()}
+          </div>
+          <div class="odds-bar-wrap" title="Cumulative probability of finding at least 1 match">
+            <div class="odds-bar-fill" style="width: ${stats.hitChancePct.toFixed(2)}%;"></div>
+            <div class="odds-marker" style="left: 50%;" title="50% chance (${stats.attemptsFor50Pct.toLocaleString()} attempts)"></div>
+            <div class="odds-marker" style="left: 75%;" title="75% chance (${stats.attemptsFor75Pct.toLocaleString()} attempts)"></div>
+          </div>
+          <div class="odds-legend">
+            <span>0%</span>
+            <span style="color: #facc15;">50% (${stats.attemptsFor50Pct.toLocaleString()})</span>
+            <span style="color: #4ade80;">75% (${stats.attemptsFor75Pct.toLocaleString()})</span>
+            <span>100%</span>
+          </div>
+        </div>
+      `;
     }
 
     function sanitizeTargetCount(raw) {
@@ -603,8 +726,23 @@
       return detailsMap;
     }
 
+    // Optimized Worker: uses raw 32-byte entropy + SigningKey.computePublicKey + keccak256
+    // Avoids Wallet.createRandom() & EIP-55 checksum formatting on non-matching candidates
     const workerCode = `
-      import { Wallet } from "https://esm.sh/ethers@6.13.4";
+      import { SigningKey, keccak256, getAddress } from "https://esm.sh/ethers@6.13.4";
+
+      const HEX = new Array(256);
+      for (let i = 0; i < 256; i++) {
+        HEX[i] = i.toString(16).padStart(2, "0");
+      }
+
+      function bytesToHexPrefixed(bytes) {
+        let out = "0x";
+        for (let i = 0; i < bytes.length; i++) {
+          out += HEX[bytes[i]];
+        }
+        return out;
+      }
 
       let active = false;
       let timerId = null;
@@ -629,75 +767,65 @@
             timerId = null;
           }
 
-          const {
-            prefix,
-            suffix,
-            caseSensitive,
-            targetMatches = 100,
-            batchSize,
-            initialAttempts = 0,
-            initialElapsedMs = 0,
-            initialMatches = []
-          } = msg;
-
-          const targetPrefix = caseSensitive ? prefix : prefix.toLowerCase();
-          const targetSuffix = caseSensitive ? suffix : suffix.toLowerCase();
-          const maxMatches = Math.max(1, Number(targetMatches) || 100);
-          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 500;
-          const segmentStart = Date.now();
-
-          let attempts = Number(initialAttempts) || 0;
-          let baseElapsedMs = Number(initialElapsedMs) || 0;
-          const matches = Array.isArray(initialMatches) ? [...initialMatches] : [];
+          const { prefix, suffix, caseSensitive, batchSize } = msg;
+          const lowerPrefix = prefix.toLowerCase();
+          const lowerSuffix = suffix.toLowerCase();
+          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 2000;
+          const privBytes = new Uint8Array(32);
 
           function step() {
             if (!active) return;
 
+            let batchAttempts = 0;
+            const foundInBatch = [];
+
             for (let i = 0; i < effectiveBatchSize; i++) {
-              attempts++;
-              const wallet = Wallet.createRandom();
-              const rawAddr = wallet.address.slice(2);
-              const candidate = caseSensitive ? rawAddr : rawAddr.toLowerCase();
+              crypto.getRandomValues(privBytes);
+              const privateKey = bytesToHexPrefixed(privBytes);
 
-              if (candidate.startsWith(targetPrefix) && candidate.endsWith(targetSuffix)) {
-                matches.push({
-                  index: matches.length + 1,
-                  address: wallet.address,
-                  privateKey: wallet.privateKey,
-                  foundAtAttempt: attempts
-                });
+              let pubKey;
+              try {
+                // false = uncompressed 65-byte pubkey; slice(4) drops "0x04" prefix
+                pubKey = SigningKey.computePublicKey(privateKey, false);
+              } catch {
+                continue;
+              }
 
-                if (matches.length >= maxMatches) {
-                  active = false;
-                  const totalElapsedMs = baseElapsedMs + (Date.now() - segmentStart);
-                  const elapsedSec = (totalElapsedMs / 1000).toFixed(2);
-                  self.postMessage({
-                    type: "done",
-                    attempts,
-                    elapsedMs: totalElapsedMs,
-                    elapsedSec,
-                    matches
-                  });
-                  return;
+              batchAttempts++;
+              const hash = keccak256("0x" + pubKey.slice(4));
+              // Last 20 bytes (40 hex chars) of keccak256 hash = lowercase raw address
+              const rawLowerAddr = hash.slice(26);
+
+              if (
+                (!lowerPrefix || rawLowerAddr.startsWith(lowerPrefix)) &&
+                (!lowerSuffix || rawLowerAddr.endsWith(lowerSuffix))
+              ) {
+                const checksumAddr = getAddress("0x" + rawLowerAddr);
+                if (caseSensitive) {
+                  const checksumBody = checksumAddr.slice(2);
+                  if (
+                    (prefix && !checksumBody.startsWith(prefix)) ||
+                    (suffix && !checksumBody.endsWith(suffix))
+                  ) {
+                    continue;
+                  }
                 }
+                foundInBatch.push({
+                  address: checksumAddr,
+                  privateKey
+                });
               }
             }
 
-            const totalElapsedMs = baseElapsedMs + (Date.now() - segmentStart);
-            const elapsedSec = (totalElapsedMs / 1000).toFixed(1);
-            const rate = Math.round(attempts / (totalElapsedMs / 1000 || 1));
-
             self.postMessage({
-              type: "progress",
-              attempts,
-              elapsedMs: totalElapsedMs,
-              elapsedSec,
-              rate,
-              batchSize: effectiveBatchSize,
-              matches
+              type: "batch",
+              attemptsDelta: batchAttempts,
+              matches: foundInBatch
             });
 
-            timerId = setTimeout(step, 0);
+            if (active) {
+              timerId = setTimeout(step, 0);
+            }
           }
 
           step();
@@ -717,11 +845,16 @@
       syncActionButtons();
     }
 
-    function terminateWorker() {
-      if (worker) {
-        worker.terminate();
-        worker = null;
+    function terminateAllWorkers() {
+      for (const w of workers) {
+        try {
+          w.postMessage({ type: "stop" });
+          w.terminate();
+        } catch {
+          // Ignore termination errors
+        }
       }
+      workers = [];
     }
 
     async function copyText(text, btn) {
@@ -910,19 +1043,19 @@
       const maxMatches = sanitizeTargetCount(targetMatches);
       targetCountInput.value = String(maxMatches);
 
-      const batchSize = detectBatchSize();
-      const deviceLabel = batchSize === 1000 ? "Laptop/Desktop" : "Phone/Mobile";
+      const { workerCount, batchSize, deviceLabel } = detectWorkerConfig();
 
-      terminateWorker();
-      worker = new Worker(workerUrl, { type: "module" });
+      terminateAllWorkers();
       isRunning = true;
       currentMatches = Array.isArray(initialMatches) ? [...initialMatches] : [];
       currentDetailsMap = new Map();
       currentBalanceBanner = "";
       syncActionButtons();
 
-      let latestAttempts = initialAttempts;
-      let latestElapsedMs = initialElapsedMs;
+      const segmentStart = Date.now();
+      let totalAttempts = Number(initialAttempts) || 0;
+      const baseElapsedMs = Number(initialElapsedMs) || 0;
+      let lastPersistMs = 0;
 
       writeScanState({
         inProgress: true,
@@ -930,61 +1063,56 @@
         suffix,
         caseSensitive,
         targetMatches: maxMatches,
-        attempts: initialAttempts,
-        elapsedMs: initialElapsedMs,
+        attempts: totalAttempts,
+        elapsedMs: baseElapsedMs,
         matches: currentMatches,
-        batchSize,
         updatedAt: Date.now()
       });
 
-      const initialSec = (initialElapsedMs / 1000).toFixed(1);
+      const initialSec = (baseElapsedMs / 1000).toFixed(1);
       currentSummaryHeader = `
-        <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-        <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${Number(initialAttempts).toLocaleString()}</strong> keys (${initialSec}s)</div>
+        <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, <strong>${workerCount}</strong> threads, batch: <strong>${batchSize.toLocaleString()}</strong>)</div>
+        <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${totalAttempts.toLocaleString()}</strong> keys (${initialSec}s)</div>
         <div>Speed: calculating...</div>
+        ${renderProbabilityPanel(prefix, suffix, caseSensitive, totalAttempts, maxMatches)}
       `;
       renderCurrentState();
 
-      worker.onmessage = async (event) => {
+      const handleWorkerBatch = async (event) => {
+        if (!isRunning) return;
         const data = event.data;
-        if (!data) return;
+        if (!data || data.type !== "batch") return;
 
-        if (data.type === "progress") {
-          latestAttempts = data.attempts;
-          latestElapsedMs = data.elapsedMs;
-          currentMatches = Array.isArray(data.matches) ? data.matches : currentMatches;
-          syncActionButtons();
+        totalAttempts += Number(data.attemptsDelta) || 0;
 
-          writeScanState({
-            inProgress: true,
-            prefix,
-            suffix,
-            caseSensitive,
-            targetMatches: maxMatches,
-            attempts: data.attempts,
-            elapsedMs: data.elapsedMs,
-            matches: currentMatches,
-            batchSize: data.batchSize || batchSize,
-            updatedAt: Date.now()
-          });
-
-          currentSummaryHeader = `
-            <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-            <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
-            <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
-          `;
-          if (!isCheckingBalances) {
-            renderCurrentState();
+        if (Array.isArray(data.matches) && data.matches.length > 0) {
+          for (const found of data.matches) {
+            if (currentMatches.length >= maxMatches) break;
+            currentMatches.push({
+              index: currentMatches.length + 1,
+              address: found.address,
+              privateKey: found.privateKey,
+              foundAtAttempt: totalAttempts
+            });
           }
-        } else if (data.type === "done") {
+        }
+
+        const now = Date.now();
+        const totalElapsedMs = baseElapsedMs + (now - segmentStart);
+        const elapsedSec = (totalElapsedMs / 1000).toFixed(1);
+        const rate = Math.round(totalAttempts / (totalElapsedMs / 1000 || 1));
+        syncActionButtons();
+
+        if (currentMatches.length >= maxMatches) {
           clearScanState();
-          terminateWorker();
+          terminateAllWorkers();
           isRunning = false;
 
-          currentMatches = Array.isArray(data.matches) ? data.matches : currentMatches;
+          const finalSec = (totalElapsedMs / 1000).toFixed(2);
           currentSummaryHeader = `
             <div class="highlight">Collected ${currentMatches.length} Variations!</div>
-            <div><strong>Total Time:</strong> ${data.elapsedSec}s | <strong>Total Attempts:</strong> ${data.attempts.toLocaleString()}</div>
+            <div><strong>Total Time:</strong> ${finalSec}s | <strong>Total Attempts:</strong> ${totalAttempts.toLocaleString()} (~${rate.toLocaleString()} keys/sec across ${workerCount} threads)</div>
+            ${renderProbabilityPanel(prefix, suffix, caseSensitive, totalAttempts, maxMatches)}
           `;
           syncActionButtons();
           if (!isCheckingBalances) {
@@ -992,26 +1120,54 @@
           } else {
             renderCurrentState();
           }
+          return;
+        }
+
+        if (now - lastPersistMs >= 1000) {
+          lastPersistMs = now;
+          writeScanState({
+            inProgress: true,
+            prefix,
+            suffix,
+            caseSensitive,
+            targetMatches: maxMatches,
+            attempts: totalAttempts,
+            elapsedMs: totalElapsedMs,
+            matches: currentMatches,
+            updatedAt: now
+          });
+        }
+
+        currentSummaryHeader = `
+          <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, <strong>${workerCount}</strong> threads, batch: <strong>${batchSize.toLocaleString()}</strong>)</div>
+          <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${totalAttempts.toLocaleString()}</strong> keys (${elapsedSec}s)</div>
+          <div>Speed: ~${rate.toLocaleString()} keys/sec</div>
+          ${renderProbabilityPanel(prefix, suffix, caseSensitive, totalAttempts, maxMatches)}
+        `;
+        if (!isCheckingBalances) {
+          renderCurrentState();
         }
       };
 
-      worker.onerror = (err) => {
+      const handleWorkerError = (err) => {
         setIdleButtons();
-        terminateWorker();
+        terminateAllWorkers();
         logHTML(`<span class="warn">Worker error: ${err.message || "Unable to run background search."}</span>`);
       };
 
-      worker.postMessage({
-        type: "start",
-        prefix,
-        suffix,
-        caseSensitive,
-        targetMatches: maxMatches,
-        batchSize,
-        initialAttempts,
-        initialElapsedMs,
-        initialMatches: currentMatches
-      });
+      for (let i = 0; i < workerCount; i++) {
+        const w = new Worker(workerUrl, { type: "module" });
+        w.onmessage = handleWorkerBatch;
+        w.onerror = handleWorkerError;
+        workers.push(w);
+        w.postMessage({
+          type: "start",
+          prefix,
+          suffix,
+          caseSensitive,
+          batchSize
+        });
+      }
     }
 
     function startSearch() {
@@ -1037,10 +1193,7 @@
 
     stopBtn.addEventListener("click", () => {
       if (!isRunning) return;
-      if (worker) {
-        worker.postMessage({ type: "stop" });
-      }
-      terminateWorker();
+      terminateAllWorkers();
       clearScanState();
       setIdleButtons();
       if (currentMatches.length > 0) {
@@ -1053,7 +1206,7 @@
     });
 
     window.addEventListener("beforeunload", () => {
-      terminateWorker();
+      terminateAllWorkers();
       URL.revokeObjectURL(workerUrl);
     });
 
@@ -1084,9 +1237,15 @@
         resumed: true
       });
     } else {
-      const initialBatch = detectBatchSize();
-      const initialLabel = initialBatch === 1000 ? "Laptop/Desktop (batch: 1,000)" : "Phone/Mobile (batch: 500)";
-      logHTML(`Ready (${initialLabel}, target: <strong>${sanitizeTargetCount(targetCountInput.value)}</strong> matches). Click <strong>Start Search</strong> to begin.`);
+      const { workerCount, batchSize, deviceLabel } = detectWorkerConfig();
+      const initialPrefix = prefixInput.value.trim();
+      const initialSuffix = suffixInput.value.trim();
+      const initialCase = caseSensitiveInput.checked;
+      const initialTarget = sanitizeTargetCount(targetCountInput.value);
+      logHTML(`
+        <div>Ready (${deviceLabel}, <strong>${workerCount}</strong> threads, batch: <strong>${batchSize.toLocaleString()}</strong>, target: <strong>${initialTarget}</strong> matches). Click <strong>Start Search</strong> to begin.</div>
+        ${renderProbabilityPanel(initialPrefix, initialSuffix, initialCase, 0, initialTarget)}
+      `);
     }
   </script>
 </body>
