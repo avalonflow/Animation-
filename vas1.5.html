@@ -98,6 +98,22 @@
       background: #475569;
       cursor: not-allowed;
     }
+    #filterFundedBtn {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    #filterFundedBtn.active {
+      background: #7c3aed;
+      border-color: #a78bfa;
+      color: #ffffff;
+    }
+    #filterFundedBtn:disabled {
+      background: #475569;
+      border-color: transparent;
+      color: #cbd5e1;
+      cursor: not-allowed;
+    }
     .status-box {
       background: #0f172a;
       border-radius: 8px;
@@ -170,6 +186,10 @@
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 10px 12px;
+    }
+    .match-card.funded {
+      border-color: #4ade80;
+      box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25);
     }
     .match-header {
       display: flex;
@@ -277,6 +297,7 @@
       <button id="startBtn">Start Search</button>
       <button id="stopBtn" disabled>Stop</button>
       <button id="checkBalancesBtn" disabled>Check Balances Now</button>
+      <button id="filterFundedBtn" disabled>Funded Only: OFF</button>
     </div>
 
     <div class="status-box" id="output">
@@ -293,6 +314,7 @@
     const startBtn = document.getElementById("startBtn");
     const stopBtn = document.getElementById("stopBtn");
     const checkBalancesBtn = document.getElementById("checkBalancesBtn");
+    const filterFundedBtn = document.getElementById("filterFundedBtn");
     const output = document.getElementById("output");
     const prefixInput = document.getElementById("prefixInput");
     const suffixInput = document.getElementById("suffixInput");
@@ -305,15 +327,36 @@
     let workers = [];
     let isRunning = false;
     let isCheckingBalances = false;
+    let showFundedOnly = false;
     let currentMatches = [];
     let currentDetailsMap = new Map();
     let currentSummaryHeader = "";
     let currentBalanceBanner = "";
 
+    function hasNonZeroFunds(address) {
+      const detail = currentDetailsMap.get(address);
+      if (!detail) return false;
+      const hasEth =
+        detail.ethBalance &&
+        detail.ethBalance.status === "ok" &&
+        detail.ethBalance.wei !== "0";
+      const hasTokens =
+        Array.isArray(detail.holdings) &&
+        detail.holdings.some((h) => h && h.nonZero === true);
+      return Boolean(hasEth || hasTokens);
+    }
+
     function syncActionButtons() {
       startBtn.disabled = isRunning || isCheckingBalances;
       stopBtn.disabled = !isRunning;
       checkBalancesBtn.disabled = isCheckingBalances || currentMatches.length === 0;
+      filterFundedBtn.disabled = currentMatches.length === 0;
+
+      const fundedCount = currentMatches.filter((m) => hasNonZeroFunds(m.address)).length;
+      filterFundedBtn.classList.toggle("active", showFundedOnly);
+      filterFundedBtn.textContent = showFundedOnly
+        ? `Funded Only: ON (${fundedCount})`
+        : `Funded Only: OFF (${fundedCount})`;
     }
 
     function isMobileDevice() {
@@ -348,8 +391,6 @@
       const attemptsFor50Pct = Math.max(1, Math.round(oddsDenominator * Math.LN2));
       const attemptsFor75Pct = Math.max(1, Math.round(oddsDenominator * Math.log(4)));
 
-      // Exact cumulative probability of finding >= 1 match after `attempts` checks:
-      // 1 - (1 - 1/D)^N = 1 - exp(N * ln(1 - 1/D))
       let hitChancePct = 0;
       if (attempts > 0) {
         if (oddsDenominator <= 1) {
@@ -726,8 +767,6 @@
       return detailsMap;
     }
 
-    // Optimized Worker: uses raw 32-byte entropy + SigningKey.computePublicKey + keccak256
-    // Avoids Wallet.createRandom() & EIP-55 checksum formatting on non-matching candidates
     const workerCode = `
       import { SigningKey, keccak256, getAddress } from "https://esm.sh/ethers@6.13.4";
 
@@ -785,7 +824,6 @@
 
               let pubKey;
               try {
-                // false = uncompressed 65-byte pubkey; slice(4) drops "0x04" prefix
                 pubKey = SigningKey.computePublicKey(privateKey, false);
               } catch {
                 continue;
@@ -793,7 +831,6 @@
 
               batchAttempts++;
               const hash = keccak256("0x" + pubKey.slice(4));
-              // Last 20 bytes (40 hex chars) of keccak256 hash = lowercase raw address
               const rawLowerAddr = hash.slice(26);
 
               if (
@@ -930,8 +967,26 @@
     }
 
     function renderCurrentState() {
+      syncActionButtons();
+
       const headerHTML = `${currentSummaryHeader}${currentBalanceBanner}`;
-      const cardsHTML = currentMatches
+      const visibleMatches = showFundedOnly
+        ? currentMatches.filter((m) => hasNonZeroFunds(m.address))
+        : currentMatches;
+
+      let filterNoticeHTML = "";
+      if (showFundedOnly) {
+        const hiddenCount = currentMatches.length - visibleMatches.length;
+        const uncheckedCount = currentMatches.filter((m) => !currentDetailsMap.has(m.address)).length;
+        filterNoticeHTML = `
+          <div class="info" style="margin-top: 8px;">
+            Showing ${visibleMatches.length} funded match${visibleMatches.length === 1 ? "" : "es"}
+            (${hiddenCount} empty${uncheckedCount > 0 ? `, ${uncheckedCount} unchecked — click <strong>Check Balances Now</strong>` : ""} hidden).
+          </div>
+        `;
+      }
+
+      const cardsHTML = visibleMatches
         .map((m, idx) => {
           const num = m.index || idx + 1;
           const encodedAddr = encodeURIComponent(m.address);
@@ -941,9 +996,10 @@
           const detail = currentDetailsMap.get(m.address);
           const ethHTML = renderEthBadge(detail ? detail.ethBalance : null);
           const erc20HTML = renderErc20Block(detail);
+          const fundedClass = hasNonZeroFunds(m.address) ? " funded" : "";
 
           return `
-            <div class="match-card">
+            <div class="match-card${fundedClass}">
               <div class="match-header">
                 <span><strong>#${num}</strong> <span class="muted">(attempt #${Number(m.foundAtAttempt || 0).toLocaleString()})</span></span>
                 <span>
@@ -969,6 +1025,7 @@
 
       logHTML(`
         ${headerHTML}
+        ${filterNoticeHTML}
         <div class="matches-list">${cardsHTML}</div>
       `);
     }
@@ -1006,7 +1063,8 @@
             renderCurrentState();
           }
         );
-        currentBalanceBanner = `<div class="highlight">Etherscan ETH &amp; ERC-20 check complete (${snapshotMatches.length} matches checked).</div>`;
+        const fundedCount = snapshotMatches.filter((m) => hasNonZeroFunds(m.address)).length;
+        currentBalanceBanner = `<div class="highlight">Etherscan ETH &amp; ERC-20 check complete (${snapshotMatches.length} matches checked, ${fundedCount} funded).</div>`;
       } catch (err) {
         const reason = err && err.message ? err.message : "Balance check failed";
         currentBalanceBanner = `<div class="warn">Balance check error: ${reason}</div>`;
@@ -1190,6 +1248,11 @@
 
     startBtn.addEventListener("click", startSearch);
     checkBalancesBtn.addEventListener("click", runBalanceLookupForCurrentMatches);
+    filterFundedBtn.addEventListener("click", () => {
+      if (currentMatches.length === 0) return;
+      showFundedOnly = !showFundedOnly;
+      renderCurrentState();
+    });
 
     stopBtn.addEventListener("click", () => {
       if (!isRunning) return;
