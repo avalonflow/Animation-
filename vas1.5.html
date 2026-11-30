@@ -21,7 +21,7 @@
       border: 1px solid #334155;
       border-radius: 12px;
       padding: 24px;
-      max-width: 600px;
+      max-width: 740px;
       width: 100%;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
     }
@@ -43,7 +43,8 @@
       color: #94a3b8;
       gap: 4px;
     }
-    input[type="text"] {
+    input[type="text"],
+    input[type="number"] {
       background: #0f172a;
       border: 1px solid #475569;
       color: #f8fafc;
@@ -93,10 +94,12 @@
       border-radius: 8px;
       padding: 16px;
       font-family: monospace;
-      font-size: 0.9rem;
-      line-height: 1.6;
+      font-size: 0.86rem;
+      line-height: 1.5;
       border: 1px solid #334155;
       word-break: break-all;
+      max-height: 540px;
+      overflow-y: auto;
     }
     .highlight {
       color: #4ade80;
@@ -105,12 +108,35 @@
     .warn {
       color: #facc15;
     }
+    .muted {
+      color: #94a3b8;
+    }
+    .matches-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .match-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .match-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
     .result-row {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 10px;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .result-value {
       flex: 1;
@@ -119,8 +145,8 @@
     .copy-btn {
       background: #334155;
       color: #f8fafc;
-      padding: 5px 10px;
-      font-size: 0.78rem;
+      padding: 4px 9px;
+      font-size: 0.75rem;
       border-radius: 5px;
       flex-shrink: 0;
       transition: background 0.15s ease;
@@ -131,6 +157,26 @@
     .copy-btn.copied {
       background: #16a34a;
       color: #ffffff;
+    }
+    a.etherscan-link {
+      color: #38bdf8;
+      text-decoration: none;
+    }
+    a.etherscan-link:hover {
+      text-decoration: underline;
+    }
+    .token-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .token-pill {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 0.78rem;
     }
   </style>
 </head>
@@ -147,6 +193,26 @@
       <label>
         Suffix (Hex)
         <input type="text" id="suffixInput" value="8" placeholder="e.g. 8f" />
+      </label>
+      <label>
+        Matches Target
+        <input type="number" id="targetCountInput" value="100" min="1" max="500" />
+      </label>
+      <label>
+        Chain ID (Etherscan)
+        <input type="text" id="chainIdInput" value="1" placeholder="1 = Ethereum Mainnet" />
+      </label>
+      <label style="grid-column: span 2;">
+        ERC-20 Token Contracts to Check (Optional, comma-separated)
+        <input
+          type="text"
+          id="tokenContractsInput"
+          placeholder="e.g. 0xdac17f958d2ee523a2206206994597c13d831ec7, 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        />
+      </label>
+      <label style="grid-column: span 2;">
+        Etherscan API Key (Recommended for batch &amp; ERC-20 lookups)
+        <input type="text" id="etherscanApiKeyInput" placeholder="Free key from etherscan.io" />
       </label>
       <label class="checkbox-row">
         <input type="checkbox" id="caseSensitiveInput" />
@@ -165,13 +231,20 @@
   </div>
 
   <script type="module">
-    const STORAGE_KEY = "vanityWalletScanState_v1";
+    import { formatEther, formatUnits, isAddress } from "https://esm.sh/ethers@6.13.4";
+
+    const STORAGE_KEY = "vanityWalletScanState_v3";
+    const DEFAULT_TARGET_MATCHES = 100;
 
     const startBtn = document.getElementById("startBtn");
     const stopBtn = document.getElementById("stopBtn");
     const output = document.getElementById("output");
     const prefixInput = document.getElementById("prefixInput");
     const suffixInput = document.getElementById("suffixInput");
+    const targetCountInput = document.getElementById("targetCountInput");
+    const chainIdInput = document.getElementById("chainIdInput");
+    const tokenContractsInput = document.getElementById("tokenContractsInput");
+    const etherscanApiKeyInput = document.getElementById("etherscanApiKeyInput");
     const caseSensitiveInput = document.getElementById("caseSensitiveInput");
 
     let worker = null;
@@ -183,6 +256,31 @@
         /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
         (window.matchMedia && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 900);
       return isMobileDevice ? 500 : 1000;
+    }
+
+    function sanitizeTargetCount(raw) {
+      const parsed = Number.parseInt(raw, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) return DEFAULT_TARGET_MATCHES;
+      return Math.min(parsed, 500);
+    }
+
+    function parseTokenContracts(raw) {
+      if (!raw || typeof raw !== "string") return [];
+      const seen = new Set();
+      const contracts = [];
+      for (const part of raw.split(",")) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        if (!isAddress(trimmed)) {
+          throw new Error(`Invalid ERC-20 contract address: ${trimmed}`);
+        }
+        const lower = trimmed.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          contracts.push(trimmed);
+        }
+      }
+      return contracts;
     }
 
     function readScanState() {
@@ -211,6 +309,264 @@
       } catch {
         // Ignore storage errors
       }
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function formatBalanceResult(weiBigInt) {
+      return {
+        status: "ok",
+        wei: weiBigInt.toString(),
+        eth: formatEther(weiBigInt),
+        error: null
+      };
+    }
+
+    async function fetchSingleBalance(address, chainId, apiKey) {
+      const params = new URLSearchParams({
+        chainid: String(chainId || "1").trim(),
+        module: "account",
+        action: "balance",
+        address,
+        tag: "latest"
+      });
+      if (apiKey) params.set("apikey", apiKey);
+
+      const res = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      if (data.status !== "1" || typeof data.result !== "string") {
+        throw new Error(typeof data.result === "string" ? data.result : (data.message || "Etherscan query failed"));
+      }
+      return formatBalanceResult(BigInt(data.result));
+    }
+
+    async function fetchMultiBalanceChunk(addresses, chainId, apiKey) {
+      const params = new URLSearchParams({
+        chainid: String(chainId || "1").trim(),
+        module: "account",
+        action: "balancemulti",
+        address: addresses.join(","),
+        tag: "latest"
+      });
+      if (apiKey) params.set("apikey", apiKey);
+
+      const res = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      if (data.status !== "1" || !Array.isArray(data.result)) {
+        throw new Error(typeof data.result === "string" ? data.result : (data.message || "balancemulti failed"));
+      }
+
+      const map = new Map();
+      for (const item of data.result) {
+        if (item && item.account) {
+          map.set(item.account.toLowerCase(), formatBalanceResult(BigInt(item.balance || "0")));
+        }
+      }
+      return map;
+    }
+
+    async function fetchTokenTransfers(address, chainId, apiKey) {
+      const params = new URLSearchParams({
+        chainid: String(chainId || "1").trim(),
+        module: "account",
+        action: "tokentx",
+        address,
+        page: "1",
+        offset: "25",
+        sort: "desc"
+      });
+      if (apiKey) params.set("apikey", apiKey);
+
+      const res = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      // Etherscan returns status "0" with message "No transactions found" when an address has 0 token transfers
+      if (data.status === "0" && typeof data.message === "string" && /no transactions found/i.test(data.message)) {
+        return { transfers: [], tokensFromTransfers: [] };
+      }
+      if (data.status !== "1" || !Array.isArray(data.result)) {
+        throw new Error(typeof data.result === "string" ? data.result : (data.message || "tokentx failed"));
+      }
+
+      const seenContracts = new Map();
+      for (const tx of data.result) {
+        if (!tx || !tx.contractAddress) continue;
+        const contractLower = tx.contractAddress.toLowerCase();
+        if (!seenContracts.has(contractLower)) {
+          const decimals = Number.parseInt(tx.tokenDecimal, 10);
+          seenContracts.set(contractLower, {
+            contractAddress: tx.contractAddress,
+            symbol: tx.tokenSymbol || "TOKEN",
+            name: tx.tokenName || "",
+            decimals: Number.isFinite(decimals) && decimals >= 0 ? decimals : 18
+          });
+        }
+      }
+
+      return {
+        transfers: data.result,
+        tokensFromTransfers: Array.from(seenContracts.values())
+      };
+    }
+
+    async function fetchSingleTokenBalance(address, contractAddress, chainId, apiKey, decimals = 18) {
+      const params = new URLSearchParams({
+        chainid: String(chainId || "1").trim(),
+        module: "account",
+        action: "tokenbalance",
+        contractaddress: contractAddress,
+        address,
+        tag: "latest"
+      });
+      if (apiKey) params.set("apikey", apiKey);
+
+      const res = await fetch(`https://api.etherscan.io/v2/api?${params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      const data = await res.json();
+      if (data.status !== "1" || typeof data.result !== "string") {
+        throw new Error(typeof data.result === "string" ? data.result : (data.message || "tokenbalance failed"));
+      }
+
+      const rawUnits = BigInt(data.result);
+      return {
+        rawUnits: rawUnits.toString(),
+        formatted: formatUnits(rawUnits, decimals),
+        nonZero: rawUnits > 0n
+      };
+    }
+
+    async function lookupErc20ForAddress(address, chainId, apiKey, customContracts) {
+      const { transfers, tokensFromTransfers } = await fetchTokenTransfers(address, chainId, apiKey);
+
+      // Merge user-supplied contract addresses with any token contracts seen in transfer history
+      const tokenMap = new Map();
+      for (const meta of tokensFromTransfers) {
+        tokenMap.set(meta.contractAddress.toLowerCase(), { ...meta });
+      }
+      for (const contractAddr of customContracts) {
+        const lower = contractAddr.toLowerCase();
+        if (!tokenMap.has(lower)) {
+          tokenMap.set(lower, {
+            contractAddress: contractAddr,
+            symbol: `${contractAddr.slice(0, 6)}...${contractAddr.slice(-4)}`,
+            name: "",
+            decimals: 18
+          });
+        }
+      }
+
+      const holdings = [];
+      for (const meta of tokenMap.values()) {
+        try {
+          const bal = await fetchSingleTokenBalance(
+            address,
+            meta.contractAddress,
+            chainId,
+            apiKey,
+            meta.decimals
+          );
+          holdings.push({
+            ...meta,
+            ...bal,
+            error: null
+          });
+        } catch (err) {
+          holdings.push({
+            ...meta,
+            rawUnits: null,
+            formatted: null,
+            nonZero: false,
+            error: err && err.message ? err.message : "Balance check failed"
+          });
+        }
+        await sleep(180);
+      }
+
+      return {
+        transferCount: transfers.length,
+        holdings
+      };
+    }
+
+    async function lookupAllBalances(matches, chainId, apiKey, customContracts, onUpdate) {
+      const trimmedKey = String(apiKey || "").trim();
+      const detailsMap = new Map();
+
+      const ensureEntry = (address) => {
+        if (!detailsMap.has(address)) {
+          detailsMap.set(address, {
+            ethBalance: null,
+            erc20Status: "pending", // "pending" | "ok" | "error"
+            transferCount: 0,
+            holdings: [],
+            erc20Error: null
+          });
+        }
+        return detailsMap.get(address);
+      };
+
+      // Step 1: Native ETH balances (balancemulti in chunks of 20 with API key, or paced single calls)
+      if (trimmedKey) {
+        const chunkSize = 20;
+        for (let i = 0; i < matches.length; i += chunkSize) {
+          const chunk = matches.slice(i, i + chunkSize);
+          try {
+            const chunkMap = await fetchMultiBalanceChunk(chunk.map((m) => m.address), chainId, trimmedKey);
+            for (const m of chunk) {
+              const entry = ensureEntry(m.address);
+              const found = chunkMap.get(m.address.toLowerCase());
+              entry.ethBalance = found || { status: "error", wei: null, eth: null, error: "Missing in response" };
+            }
+          } catch (err) {
+            const reason = err && err.message ? err.message : "Lookup failed";
+            for (const m of chunk) {
+              ensureEntry(m.address).ethBalance = { status: "error", wei: null, eth: null, error: reason };
+            }
+          }
+          onUpdate(detailsMap, Math.min(i + chunk.length, matches.length), "ETH balances");
+          if (i + chunkSize < matches.length) await sleep(220);
+        }
+      } else {
+        for (let i = 0; i < matches.length; i++) {
+          const m = matches[i];
+          const entry = ensureEntry(m.address);
+          try {
+            entry.ethBalance = await fetchSingleBalance(m.address, chainId, "");
+          } catch (err) {
+            const reason = err && err.message ? err.message : "Lookup failed";
+            entry.ethBalance = { status: "error", wei: null, eth: null, error: reason };
+          }
+          onUpdate(detailsMap, i + 1, "ETH balances");
+          if (i < matches.length - 1) await sleep(260);
+        }
+      }
+
+      // Step 2: ERC-20 token transfers & balances per matched address
+      for (let i = 0; i < matches.length; i++) {
+        const m = matches[i];
+        const entry = ensureEntry(m.address);
+        try {
+          const erc20 = await lookupErc20ForAddress(m.address, chainId, trimmedKey, customContracts);
+          entry.erc20Status = "ok";
+          entry.transferCount = erc20.transferCount;
+          entry.holdings = erc20.holdings;
+        } catch (err) {
+          entry.erc20Status = "error";
+          entry.erc20Error = err && err.message ? err.message : "ERC-20 check failed";
+        }
+        onUpdate(detailsMap, i + 1, "ERC-20 tokens & transfers");
+        if (i < matches.length - 1) await sleep(220);
+      }
+
+      return detailsMap;
     }
 
     const workerCode = `
@@ -243,17 +599,22 @@
             prefix,
             suffix,
             caseSensitive,
+            targetMatches = 100,
             batchSize,
             initialAttempts = 0,
-            initialElapsedMs = 0
+            initialElapsedMs = 0,
+            initialMatches = []
           } = msg;
 
           const targetPrefix = caseSensitive ? prefix : prefix.toLowerCase();
           const targetSuffix = caseSensitive ? suffix : suffix.toLowerCase();
+          const maxMatches = Math.max(1, Number(targetMatches) || 100);
           const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 500;
           const segmentStart = Date.now();
+
           let attempts = Number(initialAttempts) || 0;
           let baseElapsedMs = Number(initialElapsedMs) || 0;
+          const matches = Array.isArray(initialMatches) ? [...initialMatches] : [];
 
           function step() {
             if (!active) return;
@@ -265,18 +626,26 @@
               const candidate = caseSensitive ? rawAddr : rawAddr.toLowerCase();
 
               if (candidate.startsWith(targetPrefix) && candidate.endsWith(targetSuffix)) {
-                active = false;
-                const totalElapsedMs = baseElapsedMs + (Date.now() - segmentStart);
-                const elapsedSec = (totalElapsedMs / 1000).toFixed(2);
-                self.postMessage({
-                  type: "found",
-                  attempts,
-                  elapsedMs: totalElapsedMs,
-                  elapsedSec,
+                matches.push({
+                  index: matches.length + 1,
                   address: wallet.address,
-                  privateKey: wallet.privateKey
+                  privateKey: wallet.privateKey,
+                  foundAtAttempt: attempts
                 });
-                return;
+
+                if (matches.length >= maxMatches) {
+                  active = false;
+                  const totalElapsedMs = baseElapsedMs + (Date.now() - segmentStart);
+                  const elapsedSec = (totalElapsedMs / 1000).toFixed(2);
+                  self.postMessage({
+                    type: "done",
+                    attempts,
+                    elapsedMs: totalElapsedMs,
+                    elapsedSec,
+                    matches
+                  });
+                  return;
+                }
               }
             }
 
@@ -290,7 +659,8 @@
               elapsedMs: totalElapsedMs,
               elapsedSec,
               rate,
-              batchSize: effectiveBatchSize
+              batchSize: effectiveBatchSize,
+              matches
             });
 
             timerId = setTimeout(step, 0);
@@ -352,12 +722,102 @@
       copyText(value, btn);
     });
 
+    function renderEthBadge(bal) {
+      if (!bal) {
+        return `<span class="warn">Pending check...</span>`;
+      }
+      if (bal.status === "ok") {
+        const nonZero = bal.wei !== "0";
+        const cls = nonZero ? "highlight" : "muted";
+        return `<span class="${cls}">${bal.eth} ETH</span> <span class="muted">(${bal.wei} wei)</span>`;
+      }
+      return `<span class="warn">Check failed (${bal.error})</span>`;
+    }
+
+    function renderErc20Block(detail) {
+      if (!detail || detail.erc20Status === "pending") {
+        return `<div class="muted"><strong>ERC-20:</strong> <span class="warn">Pending check...</span></div>`;
+      }
+      if (detail.erc20Status === "error") {
+        return `<div><strong>ERC-20:</strong> <span class="warn">Check failed (${detail.erc20Error})</span></div>`;
+      }
+
+      const txSummary = `${detail.transferCount} recent transfer${detail.transferCount === 1 ? "" : "s"}`;
+      if (!detail.holdings || detail.holdings.length === 0) {
+        return `<div><strong>ERC-20:</strong> <span class="muted">None found (${txSummary})</span></div>`;
+      }
+
+      const pills = detail.holdings
+        .map((h) => {
+          if (h.error) {
+            return `<span class="token-pill warn">${h.symbol}: err (${h.error})</span>`;
+          }
+          const cls = h.nonZero ? "highlight" : "muted";
+          return `<span class="token-pill"><span class="${cls}">${h.formatted} ${h.symbol}</span></span>`;
+        })
+        .join("");
+
+      return `
+        <div><strong>ERC-20 (${txSummary}):</strong></div>
+        <div class="token-pills">${pills}</div>
+      `;
+    }
+
+    function renderMatchesView({
+      headerHTML,
+      matches,
+      detailsMap = new Map()
+    }) {
+      const cardsHTML = matches
+        .map((m, idx) => {
+          const num = m.index || idx + 1;
+          const encodedAddr = encodeURIComponent(m.address);
+          const encodedKey = encodeURIComponent(m.privateKey);
+          const explorerUrl = `https://etherscan.io/address/${encodeURIComponent(m.address)}`;
+          const tokenTabUrl = `https://etherscan.io/address/${encodeURIComponent(m.address)}#tokentxns`;
+          const detail = detailsMap.get(m.address);
+          const ethHTML = renderEthBadge(detail ? detail.ethBalance : null);
+          const erc20HTML = renderErc20Block(detail);
+
+          return `
+            <div class="match-card">
+              <div class="match-header">
+                <span><strong>#${num}</strong> <span class="muted">(attempt #${Number(m.foundAtAttempt || 0).toLocaleString()})</span></span>
+                <span>
+                  <a class="etherscan-link" href="${explorerUrl}" target="_blank" rel="noopener noreferrer">Address</a>
+                  <span class="muted"> · </span>
+                  <a class="etherscan-link" href="${tokenTabUrl}" target="_blank" rel="noopener noreferrer">Token Txns</a>
+                </span>
+              </div>
+              <div><strong>ETH Balance:</strong> ${ethHTML}</div>
+              ${erc20HTML}
+              <div class="result-row">
+                <div class="result-value"><strong>Address:</strong> ${m.address}</div>
+                <button type="button" class="copy-btn" data-copy="${encodedAddr}" data-label="Copy Address">Copy Address</button>
+              </div>
+              <div class="result-row">
+                <div class="result-value"><strong>Private Key:</strong> ${m.privateKey}</div>
+                <button type="button" class="copy-btn" data-copy="${encodedKey}" data-label="Copy Key">Copy Key</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      logHTML(`
+        ${headerHTML}
+        <div class="matches-list">${cardsHTML}</div>
+      `);
+    }
+
     function runSearch({
       prefix,
       suffix,
       caseSensitive,
+      targetMatches = DEFAULT_TARGET_MATCHES,
       initialAttempts = 0,
       initialElapsedMs = 0,
+      initialMatches = [],
       resumed = false
     }) {
       const hexPattern = /^[0-9a-fA-F]*$/;
@@ -366,8 +826,21 @@
         return;
       }
 
+      let customContracts = [];
+      try {
+        customContracts = parseTokenContracts(tokenContractsInput.value);
+      } catch (err) {
+        logHTML(`<span class="warn">Error: ${err.message}</span>`);
+        return;
+      }
+
+      const maxMatches = sanitizeTargetCount(targetMatches);
+      targetCountInput.value = String(maxMatches);
+
       const batchSize = detectBatchSize();
       const deviceLabel = batchSize === 1000 ? "Laptop/Desktop" : "Phone/Mobile";
+      const apiKey = etherscanApiKeyInput.value.trim();
+      const chainId = chainIdInput.value.trim() || "1";
 
       terminateWorker();
       worker = new Worker(workerUrl, { type: "module" });
@@ -377,71 +850,89 @@
 
       let latestAttempts = initialAttempts;
       let latestElapsedMs = initialElapsedMs;
+      let latestMatches = Array.isArray(initialMatches) ? initialMatches : [];
 
       writeScanState({
         inProgress: true,
         prefix,
         suffix,
         caseSensitive,
+        targetMatches: maxMatches,
         attempts: initialAttempts,
         elapsedMs: initialElapsedMs,
+        matches: latestMatches,
         batchSize,
         updatedAt: Date.now()
       });
 
       const initialSec = (initialElapsedMs / 1000).toFixed(1);
-      logHTML(`
-        <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-        <div>Checked <strong>${Number(initialAttempts).toLocaleString()}</strong> keys (${initialSec}s)</div>
-        <div>Speed: calculating...</div>
-      `);
+      renderMatchesView({
+        headerHTML: `
+          <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
+          <div>Matches: <strong>${latestMatches.length} / ${maxMatches}</strong> | Checked <strong>${Number(initialAttempts).toLocaleString()}</strong> keys (${initialSec}s)</div>
+          <div>Speed: calculating...</div>
+        `,
+        matches: latestMatches
+      });
 
-      worker.onmessage = (event) => {
+      worker.onmessage = async (event) => {
         const data = event.data;
         if (!data) return;
 
         if (data.type === "progress") {
           latestAttempts = data.attempts;
           latestElapsedMs = data.elapsedMs;
+          latestMatches = Array.isArray(data.matches) ? data.matches : latestMatches;
 
           writeScanState({
             inProgress: true,
             prefix,
             suffix,
             caseSensitive,
+            targetMatches: maxMatches,
             attempts: data.attempts,
             elapsedMs: data.elapsedMs,
+            matches: latestMatches,
             batchSize: data.batchSize || batchSize,
             updatedAt: Date.now()
           });
 
-          logHTML(`
-            <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-            <div>Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
-            <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
-          `);
-        } else if (data.type === "found") {
+          renderMatchesView({
+            headerHTML: `
+              <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
+              <div>Matches: <strong>${latestMatches.length} / ${maxMatches}</strong> | Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
+              <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
+            `,
+            matches: latestMatches
+          });
+        } else if (data.type === "done") {
           clearScanState();
           setIdleButtons();
           terminateWorker();
 
-          const encodedAddr = encodeURIComponent(data.address);
-          const encodedKey = encodeURIComponent(data.privateKey);
+          const finalMatches = Array.isArray(data.matches) ? data.matches : latestMatches;
+          const baseHeader = `
+            <div class="highlight">Collected ${finalMatches.length} Variations!</div>
+            <div><strong>Total Time:</strong> ${data.elapsedSec}s | <strong>Total Attempts:</strong> ${data.attempts.toLocaleString()}</div>
+          `;
 
-          logHTML(`
-            <div class="highlight">Match Found!</div>
-            <div><strong>Time:</strong> ${data.elapsedSec}s</div>
-            <div><strong>Attempts:</strong> ${data.attempts.toLocaleString()}</div>
-            <hr style="border-color: #334155; margin: 10px 0;">
-            <div class="result-row">
-              <div class="result-value"><strong>Address:</strong> ${data.address}</div>
-              <button type="button" class="copy-btn" data-copy="${encodedAddr}" data-label="Copy Address">Copy Address</button>
-            </div>
-            <div class="result-row">
-              <div class="result-value"><strong>Private Key:</strong> ${data.privateKey}</div>
-              <button type="button" class="copy-btn" data-copy="${encodedKey}" data-label="Copy Key">Copy Key</button>
-            </div>
-          `);
+          renderMatchesView({
+            headerHTML: `${baseHeader}<div class="warn">Checking Etherscan ETH &amp; ERC-20 data (0 / ${finalMatches.length})...</div>`,
+            matches: finalMatches
+          });
+
+          await lookupAllBalances(finalMatches, chainId, apiKey, customContracts, (detailsMap, checkedCount, phaseLabel) => {
+            const isComplete = phaseLabel === "ERC-20 tokens & transfers" && checkedCount >= finalMatches.length;
+            const statusLine = isComplete
+              ? `<div class="highlight">Etherscan ETH &amp; ERC-20 check complete (${finalMatches.length} / ${finalMatches.length}).</div>`
+              : `<div class="warn">Checking ${phaseLabel} (${checkedCount} / ${finalMatches.length})...</div>`;
+
+            renderMatchesView({
+              headerHTML: `${baseHeader}${statusLine}`,
+              matches: finalMatches,
+              detailsMap
+            });
+          });
         }
       };
 
@@ -456,9 +947,11 @@
         prefix,
         suffix,
         caseSensitive,
+        targetMatches: maxMatches,
         batchSize,
         initialAttempts,
-        initialElapsedMs
+        initialElapsedMs,
+        initialMatches: latestMatches
       });
     }
 
@@ -466,13 +959,16 @@
       const prefix = prefixInput.value.trim();
       const suffix = suffixInput.value.trim();
       const caseSensitive = caseSensitiveInput.checked;
+      const targetMatches = sanitizeTargetCount(targetCountInput.value);
 
       runSearch({
         prefix,
         suffix,
         caseSensitive,
+        targetMatches,
         initialAttempts: 0,
         initialElapsedMs: 0,
+        initialMatches: [],
         resumed: false
       });
     }
@@ -501,25 +997,30 @@
       const prefix = typeof savedState.prefix === "string" ? savedState.prefix : prefixInput.value.trim();
       const suffix = typeof savedState.suffix === "string" ? savedState.suffix : suffixInput.value.trim();
       const caseSensitive = Boolean(savedState.caseSensitive);
+      const targetMatches = sanitizeTargetCount(savedState.targetMatches ?? targetCountInput.value);
       const savedAttempts = Number(savedState.attempts) || 0;
       const savedElapsedMs = Number(savedState.elapsedMs) || 0;
+      const savedMatches = Array.isArray(savedState.matches) ? savedState.matches : [];
 
       prefixInput.value = prefix;
       suffixInput.value = suffix;
       caseSensitiveInput.checked = caseSensitive;
+      targetCountInput.value = String(targetMatches);
 
       runSearch({
         prefix,
         suffix,
         caseSensitive,
+        targetMatches,
         initialAttempts: savedAttempts,
         initialElapsedMs: savedElapsedMs,
+        initialMatches: savedMatches,
         resumed: true
       });
     } else {
       const initialBatch = detectBatchSize();
       const initialLabel = initialBatch === 1000 ? "Laptop/Desktop (batch: 1,000)" : "Phone/Mobile (batch: 500)";
-      logHTML(`Ready (${initialLabel}). Click <strong>Start Search</strong> to begin.`);
+      logHTML(`Ready (${initialLabel}, target: <strong>${sanitizeTargetCount(targetCountInput.value)}</strong> matches). Click <strong>Start Search</strong> to begin.`);
     }
   </script>
 </body>
