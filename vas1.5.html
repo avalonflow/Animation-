@@ -269,11 +269,12 @@
     let currentMatches = [];
     let currentDetailsMap = new Map();
     let currentSummaryHeader = "";
+    let currentBalanceBanner = "";
 
     function syncActionButtons() {
       startBtn.disabled = isRunning || isCheckingBalances;
       stopBtn.disabled = !isRunning;
-      checkBalancesBtn.disabled = isRunning || isCheckingBalances || currentMatches.length === 0;
+      checkBalancesBtn.disabled = isCheckingBalances || currentMatches.length === 0;
     }
 
     function detectBatchSize() {
@@ -520,9 +521,9 @@
       };
     }
 
-    async function lookupAllBalances(matches, chainId, apiKey, customContracts, onUpdate) {
+    async function lookupBalancesForMatches(matches, existingDetailsMap, chainId, apiKey, customContracts, onUpdate) {
       const trimmedKey = String(apiKey || "").trim();
-      const detailsMap = new Map();
+      const detailsMap = new Map(existingDetailsMap);
 
       const ensureEntry = (address) => {
         if (!detailsMap.has(address)) {
@@ -537,10 +538,15 @@
         return detailsMap.get(address);
       };
 
-      if (trimmedKey) {
+      const needEth = matches.filter((m) => {
+        const entry = detailsMap.get(m.address);
+        return !entry || !entry.ethBalance || entry.ethBalance.status !== "ok";
+      });
+
+      if (trimmedKey && needEth.length > 0) {
         const chunkSize = 20;
-        for (let i = 0; i < matches.length; i += chunkSize) {
-          const chunk = matches.slice(i, i + chunkSize);
+        for (let i = 0; i < needEth.length; i += chunkSize) {
+          const chunk = needEth.slice(i, i + chunkSize);
           try {
             const chunkMap = await fetchMultiBalanceChunk(chunk.map((m) => m.address), chainId, trimmedKey);
             for (const m of chunk) {
@@ -554,12 +560,12 @@
               ensureEntry(m.address).ethBalance = { status: "error", wei: null, eth: null, error: reason };
             }
           }
-          onUpdate(detailsMap, Math.min(i + chunk.length, matches.length), "ETH balances");
-          if (i + chunkSize < matches.length) await sleep(260);
+          onUpdate(detailsMap, Math.min(i + chunk.length, needEth.length), needEth.length, "ETH balances");
+          if (i + chunkSize < needEth.length) await sleep(260);
         }
-      } else {
-        for (let i = 0; i < matches.length; i++) {
-          const m = matches[i];
+      } else if (needEth.length > 0) {
+        for (let i = 0; i < needEth.length; i++) {
+          const m = needEth[i];
           const entry = ensureEntry(m.address);
           try {
             entry.ethBalance = await fetchSingleBalance(m.address, chainId, "");
@@ -567,25 +573,31 @@
             const reason = err && err.message ? err.message : "Lookup failed";
             entry.ethBalance = { status: "error", wei: null, eth: null, error: reason };
           }
-          onUpdate(detailsMap, i + 1, "ETH balances");
-          if (i < matches.length - 1) await sleep(300);
+          onUpdate(detailsMap, i + 1, needEth.length, "ETH balances");
+          if (i < needEth.length - 1) await sleep(300);
         }
       }
 
-      for (let i = 0; i < matches.length; i++) {
-        const m = matches[i];
+      const needErc20 = matches.filter((m) => {
+        const entry = detailsMap.get(m.address);
+        return !entry || entry.erc20Status !== "ok";
+      });
+
+      for (let i = 0; i < needErc20.length; i++) {
+        const m = needErc20[i];
         const entry = ensureEntry(m.address);
         try {
           const erc20 = await lookupErc20ForAddress(m.address, chainId, trimmedKey, customContracts);
           entry.erc20Status = "ok";
           entry.transferCount = erc20.transferCount;
           entry.holdings = erc20.holdings;
+          entry.erc20Error = null;
         } catch (err) {
           entry.erc20Status = "error";
           entry.erc20Error = err && err.message ? err.message : "ERC-20 check failed";
         }
-        onUpdate(detailsMap, i + 1, "ERC-20 tokens & transfers");
-        if (i < matches.length - 1) await sleep(260);
+        onUpdate(detailsMap, i + 1, needErc20.length, "ERC-20 tokens & transfers");
+        if (i < needErc20.length - 1) await sleep(260);
       }
 
       return detailsMap;
@@ -784,19 +796,16 @@
       `;
     }
 
-    function renderMatchesView({
-      headerHTML,
-      matches,
-      detailsMap = new Map()
-    }) {
-      const cardsHTML = matches
+    function renderCurrentState() {
+      const headerHTML = `${currentSummaryHeader}${currentBalanceBanner}`;
+      const cardsHTML = currentMatches
         .map((m, idx) => {
           const num = m.index || idx + 1;
           const encodedAddr = encodeURIComponent(m.address);
           const encodedKey = encodeURIComponent(m.privateKey);
           const explorerUrl = `https://etherscan.io/address/${encodeURIComponent(m.address)}`;
           const tokenTabUrl = `https://etherscan.io/address/${encodeURIComponent(m.address)}#tokentxns`;
-          const detail = detailsMap.get(m.address);
+          const detail = currentDetailsMap.get(m.address);
           const ethHTML = renderEthBadge(detail ? detail.ethBalance : null);
           const erc20HTML = renderErc20Block(detail);
 
@@ -832,7 +841,7 @@
     }
 
     async function runBalanceLookupForCurrentMatches() {
-      if (isRunning || isCheckingBalances || currentMatches.length === 0) return;
+      if (isCheckingBalances || currentMatches.length === 0) return;
 
       let customContracts = [];
       try {
@@ -844,43 +853,34 @@
 
       const apiKey = etherscanApiKeyInput.value.trim();
       const chainId = chainIdInput.value.trim() || "1";
+      const snapshotMatches = [...currentMatches];
 
       isCheckingBalances = true;
       syncActionButtons();
-
-      const headerBase =
-        currentSummaryHeader ||
-        `<div class="highlight">Collected ${currentMatches.length} Variations!</div>`;
-
-      renderMatchesView({
-        headerHTML: `${headerBase}<div class="warn">Checking Etherscan ETH &amp; ERC-20 data (0 / ${currentMatches.length})...</div>`,
-        matches: currentMatches,
-        detailsMap: currentDetailsMap
-      });
+      currentBalanceBanner = `<div class="warn">Checking Etherscan ETH &amp; ERC-20 data for ${snapshotMatches.length} matches...</div>`;
+      renderCurrentState();
 
       try {
-        currentDetailsMap = await lookupAllBalances(
-          currentMatches,
+        currentDetailsMap = await lookupBalancesForMatches(
+          snapshotMatches,
+          currentDetailsMap,
           chainId,
           apiKey,
           customContracts,
-          (detailsMap, checkedCount, phaseLabel) => {
+          (detailsMap, doneInPhase, totalInPhase, phaseLabel) => {
             currentDetailsMap = detailsMap;
-            const isComplete = phaseLabel === "ERC-20 tokens & transfers" && checkedCount >= currentMatches.length;
-            const statusLine = isComplete
-              ? `<div class="highlight">Etherscan ETH &amp; ERC-20 check complete (${currentMatches.length} / ${currentMatches.length}).</div>`
-              : `<div class="warn">Checking ${phaseLabel} (${checkedCount} / ${currentMatches.length})...</div>`;
-
-            renderMatchesView({
-              headerHTML: `${headerBase}${statusLine}`,
-              matches: currentMatches,
-              detailsMap: currentDetailsMap
-            });
+            currentBalanceBanner = `<div class="warn">Checking ${phaseLabel} (${doneInPhase} / ${totalInPhase})...</div>`;
+            renderCurrentState();
           }
         );
+        currentBalanceBanner = `<div class="highlight">Etherscan ETH &amp; ERC-20 check complete (${snapshotMatches.length} matches checked).</div>`;
+      } catch (err) {
+        const reason = err && err.message ? err.message : "Balance check failed";
+        currentBalanceBanner = `<div class="warn">Balance check error: ${reason}</div>`;
       } finally {
         isCheckingBalances = false;
         syncActionButtons();
+        renderCurrentState();
       }
     }
 
@@ -918,7 +918,7 @@
       isRunning = true;
       currentMatches = Array.isArray(initialMatches) ? [...initialMatches] : [];
       currentDetailsMap = new Map();
-      currentSummaryHeader = "";
+      currentBalanceBanner = "";
       syncActionButtons();
 
       let latestAttempts = initialAttempts;
@@ -938,14 +938,12 @@
       });
 
       const initialSec = (initialElapsedMs / 1000).toFixed(1);
-      renderMatchesView({
-        headerHTML: `
-          <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-          <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${Number(initialAttempts).toLocaleString()}</strong> keys (${initialSec}s)</div>
-          <div>Speed: calculating...</div>
-        `,
-        matches: currentMatches
-      });
+      currentSummaryHeader = `
+        <div>${resumed ? "Resuming search" : "Searching"} for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
+        <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${Number(initialAttempts).toLocaleString()}</strong> keys (${initialSec}s)</div>
+        <div>Speed: calculating...</div>
+      `;
+      renderCurrentState();
 
       worker.onmessage = async (event) => {
         const data = event.data;
@@ -970,14 +968,14 @@
             updatedAt: Date.now()
           });
 
-          renderMatchesView({
-            headerHTML: `
-              <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
-              <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
-              <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
-            `,
-            matches: currentMatches
-          });
+          currentSummaryHeader = `
+            <div>Searching for <strong>0x${prefix}...${suffix}</strong> (${deviceLabel}, batch: <strong>${batchSize}</strong>)</div>
+            <div>Matches: <strong>${currentMatches.length} / ${maxMatches}</strong> | Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
+            <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
+          `;
+          if (!isCheckingBalances) {
+            renderCurrentState();
+          }
         } else if (data.type === "done") {
           clearScanState();
           terminateWorker();
@@ -989,7 +987,11 @@
             <div><strong>Total Time:</strong> ${data.elapsedSec}s | <strong>Total Attempts:</strong> ${data.attempts.toLocaleString()}</div>
           `;
           syncActionButtons();
-          await runBalanceLookupForCurrentMatches();
+          if (!isCheckingBalances) {
+            await runBalanceLookupForCurrentMatches();
+          } else {
+            renderCurrentState();
+          }
         }
       };
 
@@ -1044,11 +1046,7 @@
       if (currentMatches.length > 0) {
         currentSummaryHeader = `<div class="warn">Stopped at ${currentMatches.length} matches.</div>`;
         syncActionButtons();
-        renderMatchesView({
-          headerHTML: currentSummaryHeader,
-          matches: currentMatches,
-          detailsMap: currentDetailsMap
-        });
+        renderCurrentState();
       } else {
         logHTML(`Stopped.`);
       }
