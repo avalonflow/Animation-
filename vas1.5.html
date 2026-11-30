@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ethers Vanity Wallet Generator</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.25rem;
+      color: #38bdf8;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      gap: 4px;
+    }
+    input[type="text"] {
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 1rem;
+    }
+    .checkbox-row {
+      grid-column: span 2;
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    #startBtn {
+      background: #0284c7;
+      color: white;
+    }
+    #startBtn:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+    #stopBtn {
+      background: #dc2626;
+      color: white;
+    }
+    #stopBtn:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+    .status-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 16px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      border: 1px solid #334155;
+      word-break: break-all;
+    }
+    .highlight {
+      color: #4ade80;
+      font-weight: bold;
+    }
+    .warn {
+      color: #facc15;
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .result-value {
+      flex: 1;
+      min-width: 0;
+    }
+    .copy-btn {
+      background: #334155;
+      color: #f8fafc;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 5px;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+    .copy-btn:hover {
+      background: #475569;
+    }
+    .copy-btn.copied {
+      background: #16a34a;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Vanity Wallet Generator</h2>
+
+    <div class="controls">
+      <label>
+        Prefix (Hex)
+        <input type="text" id="prefixInput" value="c9" placeholder="e.g. c9" />
+      </label>
+      <label>
+        Suffix (Hex)
+        <input type="text" id="suffixInput" value="8f" placeholder="e.g. 8f" />
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="caseSensitiveInput" />
+        Case Sensitive (EIP-55 Checksum)
+      </label>
+    </div>
+
+    <div class="buttons">
+      <button id="startBtn">Start Search</button>
+      <button id="stopBtn" disabled>Stop</button>
+    </div>
+
+    <div class="status-box" id="output">
+      Ready. Click <strong>Start Search</strong> to begin.
+    </div>
+  </div>
+
+  <script type="module">
+    import { Wallet } from "https://esm.sh/ethers@6.13.4";
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const output = document.getElementById("output");
+    const prefixInput = document.getElementById("prefixInput");
+    const suffixInput = document.getElementById("suffixInput");
+    const caseSensitiveInput = document.getElementById("caseSensitiveInput");
+
+    let isRunning = false;
+
+    function logHTML(html) {
+      output.innerHTML = html;
+    }
+
+    async function copyText(text, btn) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        temp.style.position = "fixed";
+        temp.style.opacity = "0";
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+      }
+
+      const originalText = btn.dataset.label || "Copy";
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.classList.remove("copied");
+      }, 1500);
+    }
+
+    output.addEventListener("click", (event) => {
+      const btn = event.target.closest(".copy-btn");
+      if (!btn) return;
+      const value = decodeURIComponent(btn.dataset.copy || "");
+      copyText(value, btn);
+    });
+
+    async function startSearch() {
+      const prefix = prefixInput.value.trim();
+      const suffix = suffixInput.value.trim();
+      const caseSensitive = caseSensitiveInput.checked;
+      const batchSize = 500; // Keys checked before yielding UI thread
+
+      const hexPattern = /^[0-9a-fA-F]*$/;
+      if (!hexPattern.test(prefix) || !hexPattern.test(suffix)) {
+        logHTML(`<span class="warn">Error: Prefix and suffix must contain only hexadecimal characters (0-9, a-f, A-F).</span>`);
+        return;
+      }
+
+      const targetPrefix = caseSensitive ? prefix : prefix.toLowerCase();
+      const targetSuffix = caseSensitive ? suffix : suffix.toLowerCase();
+
+      isRunning = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+
+      let attempts = 0;
+      const startTime = Date.now();
+
+      function runBatch() {
+        if (!isRunning) {
+          const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+          logHTML(`Stopped after <strong>${attempts.toLocaleString()}</strong> attempts (${elapsedSec}s).`);
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          return;
+        }
+
+        for (let i = 0; i < batchSize; i++) {
+          attempts++;
+          const wallet = Wallet.createRandom();
+          const rawAddr = wallet.address.slice(2);
+          const candidate = caseSensitive ? rawAddr : rawAddr.toLowerCase();
+
+          if (candidate.startsWith(targetPrefix) && candidate.endsWith(targetSuffix)) {
+            const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
+            isRunning = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            const encodedAddr = encodeURIComponent(wallet.address);
+            const encodedKey = encodeURIComponent(wallet.privateKey);
+
+            logHTML(`
+              <div class="highlight">Match Found!</div>
+              <div><strong>Time:</strong> ${elapsedSec}s</div>
+              <div><strong>Attempts:</strong> ${attempts.toLocaleString()}</div>
+              <hr style="border-color: #334155; margin: 10px 0;">
+              <div class="result-row">
+                <div class="result-value"><strong>Address:</strong> ${wallet.address}</div>
+                <button type="button" class="copy-btn" data-copy="${encodedAddr}" data-label="Copy Address">Copy Address</button>
+              </div>
+              <div class="result-row">
+                <div class="result-value"><strong>Private Key:</strong> ${wallet.privateKey}</div>
+                <button type="button" class="copy-btn" data-copy="${encodedKey}" data-label="Copy Key">Copy Key</button>
+              </div>
+            `);
+            return;
+          }
+        }
+
+        const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+        const rate = Math.round(attempts / ((Date.now() - startTime) / 1000 || 1));
+        logHTML(`
+          <div>Searching for <strong>0x${prefix}...${suffix}</strong></div>
+          <div>Checked <strong>${attempts.toLocaleString()}</strong> keys (${elapsedSec}s)</div>
+          <div>Speed: ~${rate.toLocaleString()} keys/sec</div>
+        `);
+
+        // Yield to keep the browser responsive
+        setTimeout(runBatch, 0);
+      }
+
+      runBatch();
+    }
+
+    startBtn.addEventListener("click", startSearch);
+    stopBtn.addEventListener("click", () => {
+      isRunning = false;
+    });
+  </script>
+</body>
+</html>
