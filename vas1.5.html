@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ethers Vanity Wallet Generator</title>
+  <title>Ethers Vanity Wallet Generator (Web Worker)</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -165,8 +165,6 @@
   </div>
 
   <script type="module">
-    import { Wallet } from "https://esm.sh/ethers@6.13.4";
-
     const startBtn = document.getElementById("startBtn");
     const stopBtn = document.getElementById("stopBtn");
     const output = document.getElementById("output");
@@ -174,10 +172,102 @@
     const suffixInput = document.getElementById("suffixInput");
     const caseSensitiveInput = document.getElementById("caseSensitiveInput");
 
+    let worker = null;
     let isRunning = false;
+
+    const workerCode = `
+      import { Wallet } from "https://esm.sh/ethers@6.13.4";
+
+      let active = false;
+      let timerId = null;
+
+      self.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== "object") return;
+
+        if (msg.type === "stop") {
+          active = false;
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+          return;
+        }
+
+        if (msg.type === "start") {
+          active = true;
+          if (timerId !== null) {
+            clearTimeout(timerId);
+            timerId = null;
+          }
+
+          const { prefix, suffix, caseSensitive } = msg;
+          const targetPrefix = caseSensitive ? prefix : prefix.toLowerCase();
+          const targetSuffix = caseSensitive ? suffix : suffix.toLowerCase();
+          const batchSize = 100;
+          const startTime = Date.now();
+          let attempts = 0;
+
+          function step() {
+            if (!active) return;
+
+            for (let i = 0; i < batchSize; i++) {
+              attempts++;
+              const wallet = Wallet.createRandom();
+              const rawAddr = wallet.address.slice(2);
+              const candidate = caseSensitive ? rawAddr : rawAddr.toLowerCase();
+
+              if (candidate.startsWith(targetPrefix) && candidate.endsWith(targetSuffix)) {
+                active = false;
+                const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
+                self.postMessage({
+                  type: "found",
+                  attempts,
+                  elapsedSec,
+                  address: wallet.address,
+                  privateKey: wallet.privateKey
+                });
+                return;
+              }
+            }
+
+            const elapsedMs = Date.now() - startTime;
+            const elapsedSec = (elapsedMs / 1000).toFixed(1);
+            const rate = Math.round(attempts / (elapsedMs / 1000 || 1));
+
+            self.postMessage({
+              type: "progress",
+              attempts,
+              elapsedSec,
+              rate
+            });
+
+            timerId = setTimeout(step, 0);
+          }
+
+          step();
+        }
+      };
+    `;
+
+    const workerBlob = new Blob([workerCode], { type: "application/javascript" });
+    const workerUrl = URL.createObjectURL(workerBlob);
 
     function logHTML(html) {
       output.innerHTML = html;
+    }
+
+    function setIdleButtons() {
+      isRunning = false;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+
+    function terminateWorker() {
+      if (worker) {
+        worker.terminate();
+        worker = null;
+      }
     }
 
     async function copyText(text, btn) {
@@ -211,11 +301,10 @@
       copyText(value, btn);
     });
 
-    async function startSearch() {
+    function startSearch() {
       const prefix = prefixInput.value.trim();
       const suffix = suffixInput.value.trim();
       const caseSensitive = caseSensitiveInput.checked;
-      const batchSize = 500; // Keys checked before yielding UI thread
 
       const hexPattern = /^[0-9a-fA-F]*$/;
       if (!hexPattern.test(prefix) || !hexPattern.test(suffix)) {
@@ -223,76 +312,79 @@
         return;
       }
 
-      const targetPrefix = caseSensitive ? prefix : prefix.toLowerCase();
-      const targetSuffix = caseSensitive ? suffix : suffix.toLowerCase();
-
+      terminateWorker();
+      worker = new Worker(workerUrl, { type: "module" });
       isRunning = true;
       startBtn.disabled = true;
       stopBtn.disabled = false;
 
-      let attempts = 0;
-      const startTime = Date.now();
+      let latestAttempts = 0;
+      let latestElapsed = "0.0";
 
-      function runBatch() {
-        if (!isRunning) {
-          const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
-          logHTML(`Stopped after <strong>${attempts.toLocaleString()}</strong> attempts (${elapsedSec}s).`);
-          startBtn.disabled = false;
-          stopBtn.disabled = true;
-          return;
+      worker.onmessage = (event) => {
+        const data = event.data;
+        if (!data) return;
+
+        if (data.type === "progress") {
+          latestAttempts = data.attempts;
+          latestElapsed = data.elapsedSec;
+          logHTML(`
+            <div>Searching for <strong>0x${prefix}...${suffix}</strong></div>
+            <div>Checked <strong>${data.attempts.toLocaleString()}</strong> keys (${data.elapsedSec}s)</div>
+            <div>Speed: ~${data.rate.toLocaleString()} keys/sec</div>
+          `);
+        } else if (data.type === "found") {
+          setIdleButtons();
+          terminateWorker();
+
+          const encodedAddr = encodeURIComponent(data.address);
+          const encodedKey = encodeURIComponent(data.privateKey);
+
+          logHTML(`
+            <div class="highlight">Match Found!</div>
+            <div><strong>Time:</strong> ${data.elapsedSec}s</div>
+            <div><strong>Attempts:</strong> ${data.attempts.toLocaleString()}</div>
+            <hr style="border-color: #334155; margin: 10px 0;">
+            <div class="result-row">
+              <div class="result-value"><strong>Address:</strong> ${data.address}</div>
+              <button type="button" class="copy-btn" data-copy="${encodedAddr}" data-label="Copy Address">Copy Address</button>
+            </div>
+            <div class="result-row">
+              <div class="result-value"><strong>Private Key:</strong> ${data.privateKey}</div>
+              <button type="button" class="copy-btn" data-copy="${encodedKey}" data-label="Copy Key">Copy Key</button>
+            </div>
+          `);
         }
+      };
 
-        for (let i = 0; i < batchSize; i++) {
-          attempts++;
-          const wallet = Wallet.createRandom();
-          const rawAddr = wallet.address.slice(2);
-          const candidate = caseSensitive ? rawAddr : rawAddr.toLowerCase();
+      worker.onerror = (err) => {
+        setIdleButtons();
+        terminateWorker();
+        logHTML(`<span class="warn">Worker error: ${err.message || "Unable to run background search."}</span>`);
+      };
 
-          if (candidate.startsWith(targetPrefix) && candidate.endsWith(targetSuffix)) {
-            const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
-            isRunning = false;
-            startBtn.disabled = false;
-            stopBtn.disabled = true;
-
-            const encodedAddr = encodeURIComponent(wallet.address);
-            const encodedKey = encodeURIComponent(wallet.privateKey);
-
-            logHTML(`
-              <div class="highlight">Match Found!</div>
-              <div><strong>Time:</strong> ${elapsedSec}s</div>
-              <div><strong>Attempts:</strong> ${attempts.toLocaleString()}</div>
-              <hr style="border-color: #334155; margin: 10px 0;">
-              <div class="result-row">
-                <div class="result-value"><strong>Address:</strong> ${wallet.address}</div>
-                <button type="button" class="copy-btn" data-copy="${encodedAddr}" data-label="Copy Address">Copy Address</button>
-              </div>
-              <div class="result-row">
-                <div class="result-value"><strong>Private Key:</strong> ${wallet.privateKey}</div>
-                <button type="button" class="copy-btn" data-copy="${encodedKey}" data-label="Copy Key">Copy Key</button>
-              </div>
-            `);
-            return;
-          }
-        }
-
-        const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
-        const rate = Math.round(attempts / ((Date.now() - startTime) / 1000 || 1));
-        logHTML(`
-          <div>Searching for <strong>0x${prefix}...${suffix}</strong></div>
-          <div>Checked <strong>${attempts.toLocaleString()}</strong> keys (${elapsedSec}s)</div>
-          <div>Speed: ~${rate.toLocaleString()} keys/sec</div>
-        `);
-
-        // Yield to keep the browser responsive
-        setTimeout(runBatch, 0);
-      }
-
-      runBatch();
+      worker.postMessage({
+        type: "start",
+        prefix,
+        suffix,
+        caseSensitive
+      });
     }
 
     startBtn.addEventListener("click", startSearch);
     stopBtn.addEventListener("click", () => {
-      isRunning = false;
+      if (!isRunning) return;
+      if (worker) {
+        worker.postMessage({ type: "stop" });
+      }
+      terminateWorker();
+      setIdleButtons();
+      logHTML(`Stopped.`);
+    });
+
+    window.addEventListener("beforeunload", () => {
+      terminateWorker();
+      URL.revokeObjectURL(workerUrl);
     });
   </script>
 </body>
