@@ -373,7 +373,7 @@
       const workerCount = mobile
         ? Math.min(Math.max(3, hwCores * 3), 12)
         : Math.min(Math.max(3, hwCores * 3), 24);
-      const batchSize = mobile ? 4500 : 9000;
+      const batchSize = mobile ? 3000 : 6000;
       return {
         workerCount,
         batchSize,
@@ -828,7 +828,7 @@
           const { prefix, suffix, caseSensitive, batchSize } = msg;
           const lowerPrefix = prefix.toLowerCase();
           const lowerSuffix = suffix.toLowerCase();
-          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 9000;
+          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 6000;
           const privBytes = new Uint8Array(32);
 
           function step() {
