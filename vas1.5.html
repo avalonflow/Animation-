@@ -370,10 +370,8 @@
     function detectWorkerConfig() {
       const mobile = isMobileDevice();
       const hwCores = Number(navigator.hardwareConcurrency) || 2;
-      const workerCount = mobile
-        ? Math.min(Math.max(1, hwCores), 4)
-        : Math.min(Math.max(1, hwCores), 8);
-      const batchSize = mobile ? 1500 : 3000;
+      const workerCount = Math.min(Math.max(1, hwCores), 30);
+      const batchSize = mobile ? 30000 : 50000;
       return {
         workerCount,
         batchSize,
