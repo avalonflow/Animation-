@@ -370,8 +370,10 @@
     function detectWorkerConfig() {
       const mobile = isMobileDevice();
       const hwCores = Number(navigator.hardwareConcurrency) || 2;
-      const workerCount = Math.min(Math.max(1, hwCores), 30);
-      const batchSize = mobile ? 30000 : 50000;
+      const workerCount = mobile
+        ? Math.min(Math.max(3, hwCores * 3), 12)
+        : Math.min(Math.max(3, hwCores * 3), 24);
+      const batchSize = mobile ? 4500 : 9000;
       return {
         workerCount,
         batchSize,
@@ -766,17 +768,36 @@
     }
 
     const workerCode = `
-      import { SigningKey, keccak256, getAddress } from "https://esm.sh/ethers@6.13.4";
+      import { getPublicKey } from "https://esm.sh/@noble/secp256k1@2.2.3";
+      import { keccak_256 } from "https://esm.sh/@noble/hashes@1.7.0/sha3";
 
       const HEX = new Array(256);
       for (let i = 0; i < 256; i++) {
         HEX[i] = i.toString(16).padStart(2, "0");
       }
 
-      function bytesToHexPrefixed(bytes) {
-        let out = "0x";
-        for (let i = 0; i < bytes.length; i++) {
+      const encoder = new TextEncoder();
+
+      function bytesToHex(bytes, start = 0, end = bytes.length) {
+        let out = "";
+        for (let i = start; i < end; i++) {
           out += HEX[bytes[i]];
+        }
+        return out;
+      }
+
+      function toChecksumAddress(lowerHex40) {
+        const hashBytes = keccak_256(encoder.encode(lowerHex40));
+        let out = "0x";
+        for (let i = 0; i < 40; i++) {
+          const ch = lowerHex40[i];
+          if (ch >= "0" && ch <= "9") {
+            out += ch;
+          } else {
+            const hashByte = hashBytes[i >> 1];
+            const nibble = (i & 1) === 0 ? (hashByte >>> 4) : (hashByte & 0x0f);
+            out += nibble >= 8 ? ch.toUpperCase() : ch;
+          }
         }
         return out;
       }
@@ -807,7 +828,7 @@
           const { prefix, suffix, caseSensitive, batchSize } = msg;
           const lowerPrefix = prefix.toLowerCase();
           const lowerSuffix = suffix.toLowerCase();
-          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 2000;
+          const effectiveBatchSize = Number(batchSize) > 0 ? Number(batchSize) : 9000;
           const privBytes = new Uint8Array(32);
 
           function step() {
@@ -818,24 +839,26 @@
 
             for (let i = 0; i < effectiveBatchSize; i++) {
               crypto.getRandomValues(privBytes);
-              const privateKey = bytesToHexPrefixed(privBytes);
 
-              let pubKey;
+              let uncompressedPub;
               try {
-                pubKey = SigningKey.computePublicKey(privateKey, false);
+                // Returns 65-byte uncompressed key: 0x04 || X (32B) || Y (32B)
+                uncompressedPub = getPublicKey(privBytes, false);
               } catch {
                 continue;
               }
 
               batchAttempts++;
-              const hash = keccak256("0x" + pubKey.slice(4));
-              const rawLowerAddr = hash.slice(26);
+              // Hash the 64-byte X||Y coordinates (skipping leading 0x04 byte)
+              const digest = keccak_256(uncompressedPub.subarray(1));
+              // Last 20 bytes (indices 12..31) form the Ethereum address
+              const rawLowerAddr = bytesToHex(digest, 12, 32);
 
               if (
                 (!lowerPrefix || rawLowerAddr.startsWith(lowerPrefix)) &&
                 (!lowerSuffix || rawLowerAddr.endsWith(lowerSuffix))
               ) {
-                const checksumAddr = getAddress("0x" + rawLowerAddr);
+                const checksumAddr = toChecksumAddress(rawLowerAddr);
                 if (caseSensitive) {
                   const checksumBody = checksumAddr.slice(2);
                   if (
@@ -847,7 +870,7 @@
                 }
                 foundInBatch.push({
                   address: checksumAddr,
-                  privateKey
+                  privateKey: "0x" + bytesToHex(privBytes)
                 });
               }
             }
