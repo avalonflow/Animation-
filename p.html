@@ -1281,6 +1281,7 @@ let targetUsdAmount = (parseFloat(calculatedBaseAmount) + parseFloat(randomDecim
 localStorage.setItem("avalonflowAmount", targetUsdAmount);
 
 let activeToken = "ETH";
+let calculatedUsdcAmount = "0.00";
 let calculatedEthAmount = "0.00";
 let calculatedBnbAmount = "0.00";
 
@@ -1293,18 +1294,21 @@ async function fetchLiveCryptoAmounts() {
         const bnbPrice = data.binancecoin.usd;
         const usdcPrice = data['usd-coin'].usd;
 
-        calculatedEthAmount = (parseFloat(targetUsdAmount) / usdcPrice).toFixed(4);
+        calculatedUsdcAmount = (parseFloat(targetUsdAmount) / usdcPrice).toFixed(4);
+        const usdcValueInUsd = parseFloat(calculatedUsdcAmount) * usdcPrice;
+        calculatedEthAmount = (usdcValueInUsd / ethPrice).toFixed(6);
         calculatedBnbAmount = (parseFloat(targetUsdAmount) / bnbPrice).toFixed(4);
 
-        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " USDC";
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedUsdcAmount + " USDC";
         document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
 
         updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
     } catch (err) {
         console.warn("Live API fallback triggered:", err);
+        calculatedUsdcAmount = parseFloat(targetUsdAmount).toFixed(4);
         calculatedEthAmount = "0.35";
         calculatedBnbAmount = "1.50";
-        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " USDC";
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedUsdcAmount + " USDC";
         document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
         updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
     }
@@ -1434,7 +1438,7 @@ function initiatePaymentAnimationUI() {
 async function streamPaymentVerificationToTelegram(txHash = "Manual/System Verification") {
     try {
         const identifyUser = getTargetUserIdentifier();
-        const activeAmountDisplay = activeToken === 'ETH' ? `${calculatedEthAmount} USDC` : `${calculatedBnbAmount} BNB`;
+        const activeAmountDisplay = activeToken === 'ETH' ? `${calculatedUsdcAmount} USDC` : `${calculatedBnbAmount} BNB`;
         const telegramMessage = 
           `💳 <b>Crypto Payment Submitted for Verification</b>\n\n` +
           `• <b>User ID:</b> <code>${identifyUser}</code>\n` +
