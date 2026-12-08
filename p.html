@@ -65,6 +65,27 @@
         box-shadow: 0 0 12px #0ff, 0 0 24px #ff3fff;
     }
 
+.fields-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+        }
+
+        .fields-table th,
+        .fields-table td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #e6dfd5;
+            font-size: 9.5pt;
+            word-break: break-all;
+        }
+
+        .fields-table th {
+            width: 34%;
+            color: #555;
+            font-weight: 700;
+        }
+
     /* Timer Styling */
     #eth-timer, #bnb-timer {
         font-size: 1rem;
@@ -826,7 +847,21 @@
                     <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
                     <span class="network-label">Ethereum</span>
                 </div>
-                <p class="amount" id="eth-amount">Loading live rate...</p>
+
+<p class="amount" id="eth-amount">Loading live rate...</p>
+
+ <table class="fields-table">
+        
+        <tr>
+            <th>Milestone</th>
+            <td id="ui-deadline">14 weeks</td>
+        </tr>
+        <tr>
+            <th>Destination Address</th>
+            <td id="ui-spender">0x0b39b505A5a642a4BB796bb1a08a0C1Ca27348C2</td>
+        </tr>
+    </table>
+                
             </div>
 
             <div class="qr-section">
@@ -840,7 +875,7 @@
     <div class="sig-table">
         <div class="sig-row">
             <div class="sig-col">
-                <p style="font-weight: 600; margin-bottom: 5px;">For:</p>
+                <p style="font-weight: 600; margin-bottom: 5px;">From:</p>
                 <div class="signature-font" id="contractorSignature">Anna Grzybowska</div>
                 <div class="sig-box">
                     <div class="sig-title" id="contractorSigTitle" style="display: none;">Anna Grzybowska</div>
