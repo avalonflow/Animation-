@@ -1,843 +1,1651 @@
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html> 
+<html lang="en"> 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bybit - Sign In</title>
-    <style>
-        :root {
-            --bg-color: #121214;
-            --card-bg: #1c1e22;
-            --input-bg: #121214;
-            --input-border: #333741;
-            --input-focus: #f7a600;
-            --text-primary: #ffffff;
-            --text-secondary: #848e9c;
-            --accent-yellow: #f7a600;
-            --accent-yellow-hover: #e09600;
-            --border-color: #2b2f36;
-            --buy-green: #10b981;
-            --buy-bg: rgba(16, 185, 129, 0.15);
-            --sell-red: #ef4444;
-            --sell-bg: rgba(239, 68, 68, 0.15);
-        }
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Compliance Protocol</title>
 
-        * {
+    <!-- Imports a distinct handwriting font for the contractor signature -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+        *, *::before, *::after {
             box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         }
 
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
+    /* --- Headings & Status --- */
+    #status {
+        font-size: 1.8rem;
+        margin-bottom: 29px;
+        color: #0ff;
+        transition: all 0.3s ease-in-out;
+    }
 
-        /* --- Authentic Bybit Navbar --- */
-        .navbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px 32px;
-            border-bottom: 1px solid var(--border-color);
-        }
+    .amount {
+        font-weight: bold;
+        font-size: 1.0rem;
+        color: #555;
+    }
 
-        .brand-logo {
-            display: flex;
-            align-items: center;
-            font-weight: 900;
-            font-size: 22px;
-            letter-spacing: -0.5px;
-            color: var(--text-primary);
-            text-decoration: none;
-        }
+    p {
+        margin: 12px 0;
+        font-size: 1.2rem;
+        letter-spacing: 0.5px;
+    }
 
-        .brand-logo span {
-            color: var(--accent-yellow);
-            margin-left: 1px;
-        }
+    p + p {
+        font-family: 'Georgia', sans-serif; 
+        font-size: clamp(1.6rem, 4vw, 1.8rem);
+        color: #0ff;
+        word-break: break-all;
+        overflow-wrap: normal !important;
+    }
 
-        /* --- Bybit Login Layout --- */
-        .login-wrapper {
-            flex: 1;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 40px 16px;
-        }
+    #check-btn {
+        margin-top: 25px;
+        padding: 12px 25px;
+        font-size: 1rem;
+        font-weight: bold;
+        color: #fff;
+        background: linear-gradient(45deg, #0ff, #ff3fff);
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        text-transform: uppercase;
+        box-shadow: 0 0 8px #0ff, 0 0 16px #ff3fff;
+        transition: all 0.3s ease-in-out;
+    }
 
-        .login-card {
-            width: 100%;
-            max-width: 440px;
-            background-color: var(--card-bg);
-            border-radius: 12px;
-            padding: 36px 32px;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-            border: 1px solid var(--border-color);
-        }
+    #check-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 12px #0ff, 0 0 24px #ff3fff;
+    }
 
-        .login-title {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 24px;
-        }
+    /* Timer Styling */
+    #eth-timer, #bnb-timer {
+        font-size: 1rem;
+        font-weight: bold !important;
+        color: var(--accent-red) !important;
+        margin-top: 15px;
+        text-align: center;
+        display: none;
+    }
 
-        /* Tab Switcher */
-        .tabs {
-            display: flex;
-            gap: 24px;
-            border-bottom: 1px solid var(--border-color);
-            margin-bottom: 24px;
-        }
+    /* Progress Bar */
+    .progress-bar {
+        width: 100%;
+        height: 18px;
+        background: rgba(255,255,255,0.06);
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 18px 0;
+        display: none; 
+    }
 
-        .tab {
-            padding-bottom: 10px;
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            cursor: pointer;
-            position: relative;
-        }
+    .progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 12px;
+        position: relative;
+        transition: width 0.6s ease;
+        background: var(--accent-red);
+        box-shadow: 0 0 20px rgba(79,172,254,0.6);
+    }
 
-        .tab.active {
-            color: var(--text-primary);
-        }
+    .progress-fill::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+        animation: energyFlow 2.5s linear infinite;
+    }
 
-        .tab.active::after {
-            content: '';
-            position: absolute;
-            bottom: -1px;
-            left: 0;
-            width: 100%;
-            height: 2px;
-            background-color: var(--accent-yellow);
-        }
+    @keyframes energyFlow {
+        0% { transform: translateX(100%); }
+        100% { transform: translateX(-100%); }
+    }
 
-        .form-group {
-            margin-bottom: 20px;
-        }
+    .plan-pay {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
 
-        .form-label {
-            display: block;
-            font-size: 13px;
-            color: var(--text-secondary);
-            margin-bottom: 8px;
-        }
+    .plan-logo {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        margin: 0;
+    }
 
-        .input-container {
-            position: relative;
-        }
+    .network-label {
+        font-weight: 700;
+        font-size: 1rem;
+        color: #1a1615;
+    }
 
-        .form-input {
-            width: 100%;
-            height: 48px;
-            padding: 0 14px;
-            background-color: var(--input-bg);
-            border: 1px solid var(--input-border);
-            border-radius: 6px;
-            color: var(--text-primary);
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
+    .token-name, .network {
+        display: inline-block;
+        font-weight: bold;
+        color: #666;
+    }
 
-        .form-input:focus {
-            border-color: var(--input-focus);
-        }
+    .plan-pay a:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0 18px rgba(155, 89, 182, 0.7);
+    }
 
-        .form-input::placeholder {
-            color: #474d57;
-        }
+    /* Segmented Control Token Selector */
+    #tokenSelector {
+        display: flex;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 12px;
+        padding: 4px;
+        gap: 6px;
+        margin-bottom: 20px;
+        border: 1px solid rgba(0, 255, 255, 0.2);
+    }
 
-        .options-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            font-size: 13px;
-        }
+    #tokenSelector button {
+        flex: 1;
+        padding: 10px 0;
+        font-size: 0.85rem;
+        font-weight: bold;
+        color: #8a8f9d;
+        background: transparent;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        text-transform: uppercase;
+        transition: all 0.3s ease-in-out;
+    }
 
-        .remember-me {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--text-secondary);
-            cursor: pointer;
-        }
+    #tokenSelector button.active {
+        color: #fff;
+        background: linear-gradient(135deg, #0ff, #ff3fff);
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.4);
+    }
 
-        .remember-me input {
-            accent-color: var(--accent-yellow);
-            width: 16px;
-            height: 16px;
-        }
+    .copy-btn {
+        margin-left: 8px;
+        padding: 2px 6px;
+        font-size: 0.8rem;
+        border: none;
+        border-radius: 4px;
+        background: linear-gradient(45deg, #0ff, #ff3fff);
+        color: #fff;
+        cursor: pointer;
+        transition: 0.2s;
+    }
 
-        .forgot-link {
-            color: var(--accent-yellow);
-            text-decoration: none;
-        }
+    .copy-btn:hover {
+        transform: scale(1.1);
+        box-shadow: 0 0 6px #0ff, 0 0 12px #ff3fff;
+    }
 
-        .forgot-link:hover {
-            text-decoration: underline;
-        }
+    .header {
+        text-align: center;
+        margin-bottom: 1rem;
+        display: none !important;
+    }
 
-        .btn-submit {
-            width: 100%;
-            height: 48px;
-            background-color: var(--accent-yellow);
-            color: #000;
-            border: none;
-            border-radius: 6px;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
+    .badge {
+        display: inline-block;
+        background-color: rgba(239, 68, 68, 0.15);
+        color: var(--accent-red);
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.75rem;
+    }
 
-        .btn-submit:hover {
-            background-color: var(--accent-yellow-hover);
-        }
+    .footer-note {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        line-height: 1.4;
+        text-align: left;
+    }
 
-        .signup-prompt {
-            margin-top: 24px;
-            text-align: center;
-            font-size: 14px;
-            color: var(--text-secondary);
-        }
+    .footer-note .inline-logo {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        object-fit: contain;
+        vertical-align: -0.18em;
+        margin: 0 0.2em;
+    }
 
-        .signup-prompt a {
-            color: var(--accent-yellow);
-            text-decoration: none;
-            font-weight: 600;
-            margin-left: 4px;
-        }
+    .qr-section {
+        margin: 14px 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
 
-        .error-banner {
-            background-color: rgba(239, 68, 68, 0.1);
-            border: 1px solid var(--sell-red);
-            color: var(--sell-red);
-            padding: 10px 14px;
-            border-radius: 6px;
-            font-size: 13px;
-            margin-bottom: 20px;
-            display: none;
-        }
+    .qr-caption {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #2c2825;
+        margin: 0;
+        line-height: 1.4;
+    }
 
-        /* --- Authentic Bybit Success Toast Alert --- */
-        #toast-container {
-            position: fixed;
-            top: 24px;
-            right: 24px;
-            z-index: 9999;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
+    .qr-section div {
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: #ffffff;
+        padding: 8px;
+        display: inline-block;
+    }
 
-        .bybit-toast {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background-color: #1e2329;
-            color: #ffffff;
-            padding: 14px 18px;
-            border-radius: 8px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-            border: 1px solid #2b313a;
-            border-left: 4px solid var(--buy-green);
-            font-size: 14px;
-            font-weight: 500;
-            min-width: 300px;
-            opacity: 0;
-            transform: translateY(-20px);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
+    .token-card.inactive {
+        display: none;
+    }
 
-        .bybit-toast.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
+    /* ---------- Notification Bar ---------- */
+    .notification-bar {
+        position: fixed;
+        top: -80px;
+        right: 20px;
+        background: rgba(30, 144, 255, 0.25);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(30,144,255,0.4);
+        color: #fff;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: bold;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+        transition: top 0.5s ease, opacity 0.5s ease;
+        z-index: 9999;
+        opacity: 0;
+        max-width: 350px;
+        white-space: normal;
+        overflow: hidden;
+    }
 
-        .bybit-toast-icon {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 20px;
-            height: 20px;
-            background-color: var(--buy-green);
-            color: #fff;
-            border-radius: 50%;
-            font-size: 12px;
-            font-weight: bold;
-        }
+    .notification-bar.show { top: 20px; opacity: 1; }
 
-        /* --- Dashboard Area Styles --- */
-        #dashboard-content {
-            display: none;
-            padding: 24px;
-        }
+    .notification-bar::before {
+        content: '';
+        position: absolute;
+        left: -50%;
+        top: 0;
+        width: 50%;
+        height: 100%;
+        background: rgba(255,255,255,0.3);
+        transform: skewX(-25deg);
+        animation: liquidWave 2s linear infinite;
+    }
 
-        .dashboard-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            padding-bottom: 16px;
-            border-bottom: 1px solid var(--border-color);
-        }
+    @keyframes liquidWave { 0% { left: -50%; } 100% { left: 100%; } }
 
-        .dash-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
+    .walletconnect-actions {
+        margin-top: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        display: none;
+    }
 
-        .dash-logo {
-            background-color: var(--accent-yellow);
-            color: #000;
-            font-weight: 800;
-            font-size: 18px;
-            padding: 4px 10px;
-            border-radius: 4px;
-            letter-spacing: -0.5px;
-        }
+    /* Container centered layout */
+    .status-animation-container {
+        margin-top: 18px;
+        font-family: 'Georgia', sans-serif; 
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
 
-        .dash-title {
-            font-size: 20px;
-            font-weight: 600;
-        }
+    .payment-line-wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+        color: #0ff;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
 
-        .dash-right-controls {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
+    .label-text {
+        letter-spacing: 1px;
+        transition: color 0.4s ease, text-shadow 0.4s ease;
+    }
 
-        .btn-logout {
-            background-color: transparent;
-            border: 1px solid var(--border-color);
-            color: var(--text-secondary);
-            padding: 6px 14px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
+    /* Middle Line Track */
+    .cyber-line-track {
+        flex: 1;
+        max-width: 160px;
+        height: 3px;
+        background: rgba(0, 255, 255, 0.2);
+        border-radius: 4px;
+        position: relative;
+        overflow: hidden;
+    }
 
-        .btn-logout:hover {
-            color: var(--text-primary);
-            border-color: var(--text-secondary);
-            background-color: rgba(255, 255, 255, 0.05);
-        }
+    .cyber-line-pulse {
+        position: absolute;
+        top: 0;
+        left: -40%;
+        width: 40%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, #0ff, transparent);
+        box-shadow: 0 0 8px #0ff;
+        animation: bouncePulse 1.2s ease-in-out infinite alternate;
+    }
 
-        .table-container {
-            background-color: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            overflow-x: auto;
-        }
+    @keyframes bouncePulse {
+        0% { left: -10%; }
+        100% { left: 70%; }
+    }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-            text-align: left;
-        }
+    .checkmark-wrapper {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        margin-left: 4px;
+        opacity: 0;
+        transform: scale(0.5);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
 
-        th {
-            background-color: #121214;
-            color: var(--text-secondary);
-            font-weight: 600;
-            padding: 12px 14px;
-            border-bottom: 1px solid var(--border-color);
-            white-space: nowrap;
-        }
+    .checkmark-wrapper.active {
+        opacity: 1;
+        transform: scale(1);
+    }
 
-        td {
-            padding: 12px 14px;
-            border-bottom: 1px solid var(--border-color);
-            white-space: nowrap;
-        }
+    .checkmark-svg {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: block;
+        stroke-width: 3;
+        stroke: #10b981;
+        stroke-miterlimit: 10;
+        box-shadow: inset 0px 0px 0px #10b981;
+        animation: fillCircle .4s ease-in-out .4s forwards;
+    }
 
-        tr:hover {
-            background-color: rgba(255, 255, 255, 0.02);
-        }
+    .checkmark-circle {
+        stroke-dasharray: 166;
+        stroke-dashoffset: 166;
+        stroke-width: 3;
+        stroke-miterlimit: 10;
+        stroke: #10b981;
+        fill: none;
+        animation: strokeCircle 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
 
-        .badge {
-            display: inline-block;
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-weight: 600;
-            font-size: 11px;
-        }
+    .checkmark-check {
+        transform-origin: 50% 50%;
+        stroke-dasharray: 48;
+        stroke-dashoffset: 48;
+        animation: strokeCheck 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.5s forwards;
+    }
 
-        .badge-buy { color: var(--buy-green); background-color: var(--buy-bg); }
-        .badge-sell { color: var(--sell-red); background-color: var(--sell-bg); }
-        .badge-completed { color: #60a5fa; background-color: rgba(59, 130, 246, 0.15); }
-        .order-id { font-family: monospace; color: var(--text-secondary); }
+    @keyframes strokeCircle {
+        100% { stroke-dashoffset: 0; }
+    }
 
-.user-profile-badge {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background-color: #1e2126;
-    padding: 6px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border-color);
-}
+    @keyframes strokeCheck {
+        100% { stroke-dashoffset: 0; }
+    }
 
-.user-avatar {
-    width: 28px;
-    height: 28px;
-    background-color: var(--accent-yellow);
-    color: #000;
-    font-weight: 700;
-    font-size: 12px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
+    @keyframes fillCircle {
+        100% { box-shadow: inset 0px 0px 0px 30px rgba(16, 185, 129, 0.2); }
+    }
 
-.user-info {
-    display: flex;
-    flex-direction: column;
-}
+    .payment-line-wrapper.success .label-text.received {
+        color: #10b981;
+        text-shadow: 0 0 10px rgba(16, 185, 129, 0.8);
+    }
 
-.user-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-    line-height: 1.2;
-}
+    .payment-line-wrapper.success .cyber-line-track {
+        background: rgba(16, 185, 129, 0.3);
+    }
 
-.user-status {
-    font-size: 10px;
-    color: var(--buy-green);
-    font-weight: 500;
-}
+    .payment-line-wrapper.success .cyber-line-pulse {
+        animation: none;
+        left: 0;
+        width: 100%;
+        background: #10b981;
+        box-shadow: 0 0 10px #10b981;
+        transition: all 0.4s ease;
+    }
 
-.header-divider {
-    width: 1px;
-    height: 24px;
-    background-color: var(--border-color);
-}
-    </style>
+    .wallet-btn {
+        width: 100%;
+        padding: 14px 18px;
+        border: none;
+        border-radius: 14px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #fff;
+        background: linear-gradient(135deg,#6b2cd8,#9b59b6);
+        box-shadow: 0 0 12px rgba(107,44,216,0.5), 0 0 24px rgba(155,89,182,0.3);
+        transition: all .25s ease;
+    }
+
+    .wallet-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0 18px rgba(107,44,216,0.7), 0 0 36px rgba(155,89,182,0.45);
+    }
+
+    /* ---------- Glass Cards ---------- */
+    .glass-card {
+        background: rgba(255,255,255,0.12);
+        backdrop-filter: blur(12px);
+        border-radius: 18px;
+        padding: 28px;
+        margin: 80px auto 30px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+
+    /* ---------- Checkbox (Circular Style) ---------- */
+    .checkbox-container {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end; 
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .security-note img.security-avatar {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+
+    .checkbox-container input[type="checkbox"] {
+        margin: 0;                 
+        padding: 0;
+        vertical-align: middle;
+        cursor: pointer;
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border: 1.5px solid #635b54;
+        border-radius: 50%;
+        outline: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-color: transparent;
+        transition: all 0.2s ease;
+    }
+
+    .checkbox-container input[type="checkbox"]:checked {
+        background-color: #d96b43;
+        border-color: #d96b43;
+    }
+
+    .checkbox-container input[type="checkbox"]:checked::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background-color: #fff;
+    }
+
+    .checkbox-container label {
+        flex: 1;
+    }
+
+    /* Red warning glow */
+    .neon-card.warning {
+        animation: warning-glow 0.8s ease-in-out 2;
+        box-shadow: 0 0 20px 4px rgba(255,77,77,0.9);
+    }
+
+    @keyframes warning-glow {
+        0% { box-shadow: 0 0 0 rgba(255,77,77,0.7); }
+        50% { box-shadow: 0 0 20px 6px rgba(255,77,77,0.9); }
+        100% { box-shadow: 0 0 0 rgba(255,77,77,0.7); }
+    }
+
+    body {
+        margin: 0;
+        padding: 40px 20px 80px 20px;
+        font-family: 'Georgia', serif;  
+        color: #2c2825;
+        line-height: 1.55;
+        font-size: 10pt;
+        background-color: #f4efe8;
+        display: flex;
+        justify-content: center;
+    }
+
+    .document-card {
+        max-width: 800px;
+        width: 100%;
+        background-color: #fcfbf9;
+        padding: 40px;
+        border-radius: 8px;
+        border: 1px solid #e6dfd5;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+    }
+
+    /* =========================
+    TOP RIGHT PROFILE POSITION
+    ========================= */
+    .top-right-profile {
+        position: fixed;
+        top: 15px;
+        right: 15px;
+        z-index: 999;
+    }
+
+    #profilePhoto:not([src]), 
+    #profilePhoto[src="default-avatar.png"] {
+        content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23c0a9ff'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5-4-8-4z'/%3E%3C/svg%3E") !important;
+        background: #1a1625 !important;
+        box-sizing: border-box !important;
+        padding: 6px !important;
+    }
+
+    .avatar-ring {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        padding: 3px;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .avatar-ring::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(#a855f7, #7c3aed, #a855f7);
+        animation: spin 3s linear infinite, hueShift 6s linear infinite;
+        filter: blur(5px);
+        opacity: 0.9;
+        z-index: 0;
+    }
+
+    .avatar-ring::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        background: transparent;
+        border-radius: 50%;
+        z-index: 1;
+    }
+
+    .avatar {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        object-fit: cover;
+        position: relative;
+        z-index: 2;
+        border: 1px solid rgba(168,85,247,0.25);
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    @keyframes hueShift {
+        0% { filter: blur(4px) hue-rotate(0deg); opacity: 0.75; }
+        50% { filter: blur(5px) hue-rotate(180deg); opacity: 0.9; }
+        100% { filter: blur(4px) hue-rotate(360deg); opacity: 0.75; }
+    }
+
+    .crop-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+    }
+
+    .crop-modal.hidden {
+        display: none !important;
+    }
+
+    #photoInput {
+        display: none;
+    }
+
+    :root {
+        --text-secondary: #64748b;
+        --accent-red: #ef4444;
+    }
+
+    .security-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        margin-top: 5px;
+        line-height: 1.4;
+        padding: 0 4px;
+    }
+
+    .security-note img.security-avatar {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+
+    #sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 320px;
+        height: calc(100% - 52px); 
+        background: rgba(40, 75, 135, 0.75);
+        backdrop-filter: blur(14px);
+        z-index: 5; 
+        padding: 25px;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+    }
+    #sidebar.open { transform: translateX(0); }
+    #sidebar h2 {
+        font-size: 22px;
+        margin-bottom: 20px;
+        color: #a78bfa;
+    }
+    #sidebar button {
+        width: 100%;
+        margin: 12px 0;
+        padding: 12px;
+        border: none;
+        border-radius: 10px;
+        background: rgba(255,255,255,0.1);
+        color: #fff;
+        font-size: 16px;
+    }
+
+    #menuBtn {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        z-index: 6;
+        background: #6b2cd8;
+        border: none;
+        color: #fff;
+        padding: 12px 14px;
+        border-radius: 10px;
+    }
+
+    #menuBtn.shift {
+        left: 250px;
+    }
+
+    .signature-section {
+        margin-bottom: 25px;
+        padding-top: 20px;
+    }
+
+    .sig-table {
+        display: table;
+        width: 100%;
+    }
+
+    .sig-row {
+        display: table-row;
+    }
+
+    .sig-col {
+        display: table-cell;
+        width: 100%;
+        padding-right: 0;
+        vertical-align: top;
+    }
+
+    .sig-box {
+        border-top: 1px solid #2c2825;
+        padding-top: 8px;
+        margin-top: 35px;
+    }
+
+    .sig-title {
+        font-weight: 700;
+        font-size: 10pt;
+        color: #1a1615;
+        margin-bottom: 2px;
+    }
+
+    .sig-sub {
+        font-size: 8.5pt;
+        color: #635b54;
+    }
+
+    .signature-font {
+        font-family: 'Brush Script MT', 'cursive', sans-serif;
+        font-size: 18pt;
+        color: #1a2a3a;
+        margin-bottom: -35px;
+        margin-left: 10px;
+    }
+
+    .contractor-sig-font {
+        font-family: 'Caveat', 'Segoe Script', 'Bradley Hand', cursive;
+        font-size: 26pt;
+        font-weight: 600;
+        color: #1d3557;
+        margin-bottom: -38px;
+        margin-left: 8px;
+        display: inline-block;
+        transform: rotate(-2deg);
+        letter-spacing: 0.5px;
+        user-select: none;
+    }
+
+    footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        text-align: center;
+        padding: 18px 0;
+        font-size: 14px;
+        color: #555;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.08);
+        z-index: 6;
+        display: none !important;
+    }
+
+    @media screen and (max-width: 768px) {
+        .sig-table { display: block !important; width: 100% !important; }
+        .sig-row { display: block !important; }
+        .sig-col { display: block !important; width: 100% !important; padding-right: 0 !important; margin-bottom: 20px; }
+        .qr-section { flex-direction: column; align-items: flex-start; }
+        .qr-section div { margin: 0 auto; }
+    }
+</style>
 </head>
 <body>
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container"></div>
+<div class="top-right-profile">
+     <div class="avatar-ring">
+        <img id="profilePhoto" src="default-avatar.png" class="avatar" alt="Profile picture">
+    </div>
+</div>
 
-    <!-- Nav Banner (Sign-in Mode) -->
-    <div id="nav-header" class="navbar">
-        <a href="#" class="brand-logo">BYB<span>IT</span></a>
+<div id="cropModal" class="crop-modal hidden">
+    <div class="crop-box">
+        <input type="file" id="photoInput" accept="image/*">
+        <div class="crop-preview">
+            <img id="cropImage">
+        </div>
+        <div class="crop-actions">
+            <button id="saveCropped">Save Photo</button>
+            <button id="cancelCrop">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="planNotification" class="notification-bar"></div>
+
+<div class="document-card">
+    <div class="header">
+        <span class="badge">Action Required</span>
     </div>
 
-    <!-- Authentic Bybit Sign-In Interface -->
-    <div id="login-view" class="login-wrapper">
-        <div class="login-card">
-            <h1 class="login-title">Log In</h1>
+<div class="signature-section">
+            <h2 style="font-size: 13pt; font-weight: 700; color: #1a1615; border-left: 4px solid #d96b43; padding-left: 10px; margin: 0 0 15px 0;">Budget Disbursal Acquisition</h2>
+
+            <div class="amount-section">
+                <div class="plan-pay">
+                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
+                    <span class="network-label">Ethereum</span>
+                </div>
+                <p class="amount" id="eth-amount">Loading live rate...</p>
+            </div>
+
+            <div class="qr-section">
+                <div id="eth-qr"></div>
+                <p class="qr-caption">Treasury-issued QR code</p>
+            </div>
+
             
-            <div class="tabs">
-                <div class="tab active" id="tab-email" onclick="switchTab('email')">Email / UID</div>
-                <div class="tab" id="tab-mobile" onclick="switchTab('mobile')">Mobile</div>
-            </div>
+        
 
-            <div id="error-banner" class="error-banner">
-                Invalid Email/UID or Password.
-            </div>
-
-            <form id="login-form">
-                <div class="form-group">
-                    <label class="form-label" id="field-label">Email or Subaccount UID</label>
-                    <div class="input-container">
-                        <input type="text" id="uid" class="form-input" placeholder="Enter Email or UID" required>
-                    </div>
+    <div class="sig-table">
+        <div class="sig-row">
+            <div class="sig-col">
+                <p style="font-weight: 600; margin-bottom: 5px;">For:</p>
+                <div class="signature-font" id="contractorSignature">Anna Grzybowska</div>
+                <div class="sig-box">
+                    <div class="sig-title" id="contractorSigTitle" style="display: none;">Anna Grzybowska</div>
+                    <div class="sig-sub">Date: <span id="sigDate">Loading...</span></div>
                 </div>
-
-                <div class="form-group">
-                    <label class="form-label">Password</label>
-                    <div class="input-container">
-                        <input type="password" id="password" class="form-input" placeholder="Enter Password" required>
-                    </div>
-                </div>
-
-                <div class="options-row">
-                    <label class="remember-me">
-                        <input type="checkbox" id="remember-me-checkbox"> Remember me
-                    </label>
-                    <a href="#" class="forgot-link">Forgot password?</a>
-                </div>
-
-                <button type="submit" class="btn-submit">Log In</button>
-            </form>
-
-            <div class="signup-prompt">
-                Don't have an account?<a href="#">Sign Up</a>
             </div>
+        </div>
+</div>
+<div class="checkbox-container">
+            <span style="font-size: 11px; color: #635b54; font-weight: 600; line-height: 1;">Authorized</span>
+            <input type="checkbox" id="confirmation" checked disabled style="pointer-events: none;">
+        </div>
+    </div>    
+
+    <div id="tokenSelector" style="display: none;">
+        <button id="eth-btn" class="active" onclick="showTokenCard('eth')">ETH NETWORK</button>
+        <button id="bnb-btn" onclick="showTokenCard('bnb')">BNB NETWORK</button>
+    </div>
+
+    <!-- ETH Card -->
+    <div class="token-card" id="eth-card">
+        <div class="plan-pay" style="display: none;">
+            <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
+            <span class="token-name">ETH</span>
+            <span class="network">ERC-20</span>
+        </div>
+
+        <div class="amount-section" style="display: none;">
+            <p>Deposit Execution Value</p>
+            <p class="amount" id="eth-amount">Loading live rate...</p>
+        </div>
+
+        <div class="wallet-section" style="display: none;">
+            <p>Wallet Address</p>
+            <p class="wallet" id="eth-wallet">0x63d93f4348b109492d75aaaf10ac374d448178cd
+                <button class="copy-btn" onclick="copyWallet('eth-wallet')">Copy</button>
+            </p>
+        </div>
+
+        <div class="walletconnect-actions" style="display: none;">
+            <button id="walletPayBtnEth" class="wallet-btn" onclick="handlePayClick()" style="display: none;">
+                I Confirm & Execute Protocol 
+            </button>
+        </div>
+
+        <div class="terms-disclosure" style="font-size: 12px; color: #666; text-align: left; margin-top: 10px; justify-content: center; gap: 8px; display: none;">
+           By scanning using a Web3 wallet, you agree to <img src="assets/pictures/download.png" alt="Coinbase" style="width: 16px; height: 16px; object-fit: contain;">
+           <span>Coinbase's 
+           <a href="https://www.coinbase.com/legal/user_agreement/united_states" target="_blank" rel="noopener noreferrer" style="color: #0070f3; text-decoration: underline;">Payment Terms</a></span> for the SOC2 Compliance Protocol on this Visual Architecture Suite (Phase 1).
+        </div>
+
+        <p id="eth-timer" style="display: none;">Verification expires in 05:00</p>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="eth-progress"></div>
+            <div class="status" id="eth-status">Waiting for verification...</div>
         </div>
     </div>
 
-    <!-- Dashboard Content Area -->
-<div id="dashboard-content">
-    <div class="dashboard-header">
-        <div class="dash-brand">
-            <span class="dash-logo">BYBIT</span>
-            <span class="dash-title">P2P Order History</span>
+    <!-- BNB Card -->
+    <div class="token-card inactive" id="bnb-card">
+        <div class="plan-pay" style="display: none;">
+            <img class="plan-logo" src="https://assets.coingecko.com/coins/images/825/large/bnb-icon2_2x.png" alt="Logo">
+            <span class="token-name">BNB</span>
+            <span class="network">BSC</span>
         </div>
-        <div class="dash-right-controls">
-            <!-- Account Holder Display -->
-            <div class="user-profile-badge">
-                <span class="user-avatar">OR</span>
-                <div class="user-info">
-                    <span class="user-name">Okugo Rochas Chimaobi</span>
-                    <span class="user-status">Verified Account</span>
+
+        <div class="amount-section" style="display: none;">
+            <p>Deposit Execution Value</p>
+            <p class="amount" id="bnb-amount">Loading live rate...</p>
+        </div>
+
+        <div class="wallet-section" style="display: none;">
+            <p>Wallet Address</p>
+            <p class="wallet" id="bnb-wallet">0x6bC7a3943D217D2f80437b61a4D8898138f2EE5B
+                <button class="copy-btn" onclick="copyWallet('bnb-wallet')">Copy</button>
+            </p>
+        </div>
+
+        <div class="qr-section">
+            <div id="bnb-qr"></div>
+            <p class="qr-caption">Visual Architecture Suite (Phase 1) Treasury-issued QR code</p>
+        </div>
+
+        <div class="walletconnect-actions" style="display: none;">
+            <button id="walletPayBtnBnb" class="wallet-btn" onclick="handlePayClick()" style="display: none;">
+                I Confirm & Execute Protocol 
+            </button>
+        </div>
+        <div class="terms-disclosure" style="font-size: 12px; color: #666; text-align: left; margin-top: 10px;">
+            By clicking the button, you agree to Airwallex's 
+            <a href="https://www.airwallex.com/terms" target="_blank" rel="noopener noreferrer" style="color: #0070f3; text-decoration: underline;">Terms of Service</a>. 
+        </div>
+        <p id="bnb-timer" style="display: none;">Verification expires in 05:00</p>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="bnb-progress"></div>
+            <div class="status" id="bnb-status">Waiting for verification...</div>
+        </div>
+    </div>
+
+<!-- Checkbox Card containing the Signature Section cleanly nested inside -->
+    <div class="glass-card neon-card" id="confirmationCard" style="margin:0 auto 20px auto; display: none;">
+        <div class="signature-section">
+            <h2 style="font-size: 13pt; font-weight: 700; color: #1a1615; border-left: 4px solid #d96b43; padding-left: 10px; margin: 0 0 15px 0;">Budget Disbursal Acquisition</h2>
+
+            <div class="amount-section">
+                <div class="plan-pay">
+                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
+                    <span class="network-label">Ethereum</span>
                 </div>
+                <p class="amount" id="eth-amount">Loading live rate...</p>
             </div>
-            <div class="header-divider"></div>
-            <div style="color: var(--text-secondary); font-size: 13px;">Total Records: 128 | Timezone: UTC+01:00</div>
-            <button type="button" class="btn-logout" onclick="logoutUser('Logged out successfully.')">Log Out</button>
+
+            <div class="qr-section">
+                <div id="eth-qr"></div>
+                <p class="qr-caption">Visual Architecture Suite (Phase 1) Treasury-issued QR code</p>
+            </div>
+
+            <div class="footer-note">
+                <span>
+                    Under the
+                    <img
+                      src="assets/pictures/download (3).png"
+                      alt="American Institute of Certified Public Accountants (AICPA)"
+                      class="inline-logo"
+                    />American Institute of Certified Public Accountants (AICPA) SOC1 Compliance Protocol, the Lead Design Strategist is strictly required to scan this using the <strong>built-in QR scanner of the cryptocurrency wallet associated with their destination Ethereum address (do not use the device's default camera)</strong> to send the allocated first tranche—which includes sufficient ETH to cover gas fees—directly to their prefilled destination Ethereum address embedded in the Visual Architecture Suite (Phase 1) Treasury-issued QR code.
+                </span>
+            </div>
+        </div>
+    
+        <div class="checkbox-container">
+            <span style="font-size: 11px; color: #635b54; font-weight: 600; line-height: 1;">Authorized</span>
+            <input type="checkbox" id="confirmation" checked disabled style="pointer-events: none;">
         </div>
     </div>
 
+    <footer>
+       © 2026 AvalonFlow Corp • All Rights Reserved
+    </footer>
+</div>
 
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Order No.</th>
-                        <th>Type</th>
-                        <th>Direction</th>
-                        <th>Fiat Amount</th>
-                        <th>Unit Price</th>
-                        <th>Coin Amount</th>
-                        <th>Tx Fee</th>
-                        <th>Counterparty</th>
-                        <th>Status</th>
-                        <th>Time (UTC+01:00)</th>
-                    </tr>
-                </thead>
-                <tbody id="order-rows">
-                    <!-- Integrated Dataset Sorted Chronologically (Newest First) -->
-                    <tr><td class="order-id">400000000048889958</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>118250.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-28 17:37:29</td></tr>
-                    <tr><td class="order-id">400000000047538555</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>103540.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-28 15:17:14</td></tr>
-                    <tr><td class="order-id">400000000037439270</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>114152.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-25 21:36:26</td></tr>
-                    <tr><td class="order-id">400000000046161976</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>117080.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Tetteh Xchange</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-24 17:58:43</td></tr>
-                    <tr><td class="order-id">400000000041738884</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>121816.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Seta Ex</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-20 20:44:59</td></tr>
-                    <tr><td class="order-id">400000000040530229</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>103308.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-19 18:34:35</td></tr>
-                    <tr><td class="order-id">400000000048154188</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>125140.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2026-05-03 11:17:45</td></tr>
-                    <tr><td class="order-id">400000000038032422</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>115750.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2026-04-21 09:59:51</td></tr>
-                    <tr><td class="order-id">400000000050760543</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>111664.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2026-04-14 09:44:24</td></tr>
-                    <tr><td class="order-id">335940382104958321</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>116500.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2026-04-11 17:50:15</td></tr>
-                    <tr><td class="order-id">400000000049641152</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>110370.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2026-04-09 18:15:20</td></tr>
-                    <tr><td class="order-id">400000000045283009</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>110410.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2026-04-04 19:22:30</td></tr>
-                    <tr><td class="order-id">400000000039614656</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>114625.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2026-03-20 17:57:55</td></tr>
-                    <tr><td class="order-id">400000000043023869</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>112105.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2026-03-16 11:32:26</td></tr>
-                    <tr><td class="order-id">400000000046558721</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>113110.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2026-03-10 08:55:44</td></tr>
-                    <tr><td class="order-id">400000000038923292</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>103400.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2026-03-08 10:40:52</td></tr>
-                    <tr><td class="order-id">400000000040709917</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>111694.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2026-02-26 17:12:32</td></tr>
-                    <tr><td class="order-id">400000000042326339</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>108805.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Zenith P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2026-02-09 22:38:25</td></tr>
-                    <tr><td class="order-id">400000000043417112</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>109290.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2026-02-08 19:36:41</td></tr>
-                    <tr><td class="order-id">400000000041259103</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>113897.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2026-01-28 14:41:16</td></tr>
-                    <tr><td class="order-id">324905829103847561</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>124000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>hene fx</td><td><span class="badge badge-completed">Completed</span></td><td>2026-01-20 08:05:50</td></tr>
-                    <tr><td class="order-id">400000000033356216</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>106288.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2025-12-07 09:36:36</td></tr>
-                    <tr><td class="order-id">400000000019900115</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.92 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-28 16:45:00</td></tr>
-                    <tr><td class="order-id">400000000030630306</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>106320.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-23 08:58:59</td></tr>
-                    <tr><td class="order-id">400000000029628608</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>108840.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kojo Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-10 11:22:19</td></tr>
-                    <tr><td class="order-id">400000000032353928</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>108015.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Sefa Ex</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-09 20:59:43</td></tr>
-                    <tr><td class="order-id">312049583210495832</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>121000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-04 14:05:33</td></tr>
-                    <tr><td class="order-id">400000000027040130</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>347000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2025-11-02 19:40:12</td></tr>
-                    <tr><td class="order-id">400000000031786354</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>118280.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-10-27 19:42:37</td></tr>
-                    <tr><td class="order-id">400000000027002554</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>113702.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2025-10-11 18:17:56</td></tr>
-                    <tr><td class="order-id">400000000019900114</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Zenith P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-10-02 09:05:50</td></tr>
-                    <tr><td class="order-id">400000000026520641</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>103438.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-26 16:53:56</td></tr>
-                    <tr><td class="order-id">400000000026149129</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>336000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-24 14:12:18</td></tr>
-                    <tr><td class="order-id">400000000029231037</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>107995.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-16 20:57:20</td></tr>
-                    <tr><td class="order-id">301928475610293842</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>107450.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-12 16:30:05</td></tr>
-                    <tr><td class="order-id">400000000027634310</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>109282.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-05 11:36:52</td></tr>
-                    <tr><td class="order-id">400000000036322124</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>127210.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-09-01 22:35:47</td></tr>
-                    <tr><td class="order-id">400000000019900113</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-19 14:20:18</td></tr>
-                    <tr><td class="order-id">400000000025258128</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>314000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-18 08:30:25</td></tr>
-                    <tr><td class="order-id">400000000029777066</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>105025.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-14 22:50:46</td></tr>
-                    <tr><td class="order-id">400000000037117329</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>106756.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-06 08:26:34</td></tr>
-                    <tr><td class="order-id">400000000031546538</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>117748.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Zenith P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-02 16:25:17</td></tr>
-                    <tr><td class="order-id">400000000035462765</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>111992.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2025-08-01 14:31:52</td></tr>
-                    <tr><td class="order-id">400000000024367127</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>352000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-29 17:05:40</td></tr>
-                    <tr><td class="order-id">400000000034524043</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>110944.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-28 22:36:44</td></tr>
-                    <tr><td class="order-id">400000000023800251</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>110582.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-26 18:57:25</td></tr>
-                    <tr><td class="order-id">400000000034025185</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>111424.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-25 17:54:11</td></tr>
-                    <tr><td class="order-id">400000000026221329</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>112960.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-20 16:17:34</td></tr>
-                    <tr><td class="order-id">400000000022861509</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>118708.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Volta Ventures</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-20 19:19:25</td></tr>
-                    <tr><td class="order-id">400000000025027576</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>107055.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2025-07-11 12:14:59</td></tr>
-                    <tr><td class="order-id">400000000023476126</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>329000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-06-22 13:50:05</td></tr>
-                    <tr><td class="order-id">400000000019900112</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-06-21 11:55:40</td></tr>
-                    <tr><td class="order-id">293847561029384756</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>105500.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2025-06-19 09:10:45</td></tr>
-                    <tr><td class="order-id">400000000022585125</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>340000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2025-05-16 11:15:10</td></tr>
-                    <tr><td class="order-id">400000000022046311</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>103186.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2025-05-12 22:12:32</td></tr>
-                    <tr><td class="order-id">400000000028444529</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>103166.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Tetteh Xchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-05-10 11:37:47</td></tr>
-                    <tr><td class="order-id">400000000025495779</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>105469.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-05-06 17:26:12</td></tr>
-                    <tr><td class="order-id">400000000019900111</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Tetteh Xchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-04-18 17:10:05</td></tr>
-                    <tr><td class="order-id">400000000021694124</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>318000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-04-11 18:25:30</td></tr>
-                    <tr><td class="order-id">400000000033111121</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>109588.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2025-04-09 13:30:44</td></tr>
-                    <tr><td class="order-id">400000000020803123</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>365000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>hene fx</td><td><span class="badge badge-completed">Completed</span></td><td>2025-03-20 09:40:15</td></tr>
-                    <tr><td class="order-id">400000000019900110</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2025-03-04 13:40:12</td></tr>
-                    <tr><td class="order-id">400000000021071175</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>104956.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2025-02-23 22:19:44</td></tr>
-                    <tr><td class="order-id">400000000019912122</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>332000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-02-14 15:30:21</td></tr>
-                    <tr><td class="order-id">284950392810293847</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>118500.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2025-02-05 11:50:24</td></tr>
-                    <tr><td class="order-id">400000000019900109</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2025-01-15 08:30:00</td></tr>
-                    <tr><td class="order-id">400000000019021121</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>348000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2025-01-10 10:05:44</td></tr>
-                    <tr><td class="order-id">400000000018130120</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>322000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-11-19 20:10:08</td></tr>
-                    <tr><td class="order-id">400000000014349619</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>102926.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2024-11-21 18:16:13</td></tr>
-                    <tr><td class="order-id">400000000019900108</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-11-05 15:22:19</td></tr>
-                    <tr><td class="order-id">400000000017239119</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>355000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Baah Direct</td><td><span class="badge badge-completed">Completed</span></td><td>2024-10-05 12:45:00</td></tr>
-                    <tr><td class="order-id">400000000017053052</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>102752.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2024-10-24 16:13:57</td></tr>
-                    <tr><td class="order-id">400000000012872623</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>107530.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-10-08 08:14:55</td></tr>
-                    <tr><td class="order-id">400000000019055956</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>119545.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Baah Direct</td><td><span class="badge badge-completed">Completed</span></td><td>2024-10-04 09:44:23</td></tr>
-                    <tr><td class="order-id">271049583201948321</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>115600.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2024-09-30 11:20:00</td></tr>
-                    <tr><td class="order-id">400000000015213206</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>106935.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2024-09-15 10:37:21</td></tr>
-                    <tr><td class="order-id">400000000019900107</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-09-12 12:00:21</td></tr>
-                    <tr><td class="order-id">400000000013212685</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>104803.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2024-09-08 12:52:41</td></tr>
-                    <tr><td class="order-id">400000000019900106</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2024-08-30 18:15:33</td></tr>
-                    <tr><td class="order-id">400000000016348118</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>310000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kojo Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2024-08-22 16:35:19</td></tr>
-                    <tr><td class="order-id">400000000012705487</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>112360.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2024-08-17 15:17:25</td></tr>
-                    <tr><td class="order-id">400000000019900105</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-07-25 10:45:00</td></tr>
-                    <tr><td class="order-id">400000000015457117</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>338000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Tetteh Xchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-07-18 08:11:40</td></tr>
-                    <tr><td class="order-id">400000000011857906</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>120895.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2024-07-07 22:44:58</td></tr>
-                    <tr><td class="order-id">400000000013878112</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>113850.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2024-07-07 09:16:52</td></tr>
-                    <tr><td class="order-id">400000000014566116</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>342000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Sefa Ex</td><td><span class="badge badge-completed">Completed</span></td><td>2024-06-30 19:04:55</td></tr>
-                    <tr><td class="order-id">400000000019900104</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2024-06-18 16:30:10</td></tr>
-                    <tr><td class="order-id">400000000019434038</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>108040.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2024-06-10 10:38:44</td></tr>
-                    <tr><td class="order-id">400000000013675115</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>328000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Zenith P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2024-05-21 14:18:12</td></tr>
-                    <tr><td class="order-id">400000000019900103</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2024-05-22 09:12:44</td></tr>
-                    <tr><td class="order-id">259403928174859201</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>109180.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Volta Ventures</td><td><span class="badge badge-completed">Completed</span></td><td>2024-05-18 18:40:12</td></tr>
-                    <tr><td class="order-id">400000000016790736</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>116240.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Sefa Ex</td><td><span class="badge badge-completed">Completed</span></td><td>2024-05-14 19:56:45</td></tr>
-                    <tr><td class="order-id">400000000016688476</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>114420.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-28 14:13:20</td></tr>
-                    <tr><td class="order-id">400000000020438426</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>111340.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Sefa Ex</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-22 18:26:42</td></tr>
-                    <tr><td class="order-id">400000000017936933</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>121615.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-19 17:12:49</td></tr>
-                    <tr><td class="order-id">400000000012784114</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>360000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Osei Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-15 09:50:33</td></tr>
-                    <tr><td class="order-id">400000000019900102</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-10 14:05:12</td></tr>
-                    <tr><td class="order-id">400000000018476522</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>110282.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2024-04-09 14:18:52</td></tr>
-                    <tr><td class="order-id">248590382104958321</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>112000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-03-22 15:45:10</td></tr>
-                    <tr><td class="order-id">400000000019900101</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>122205.97 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2024-03-15 11:20:00</td></tr>
-                    <tr><td class="order-id">400000000011893113</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>315000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Volta Ventures</td><td><span class="badge badge-completed">Completed</span></td><td>2024-03-12 11:22:04</td></tr>
-                    <tr><td class="order-id">400000000020175428</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>104878.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2024-03-09 09:16:57</td></tr>
-                    <tr><td class="order-id">400000000017212994</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>117712.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-03-02 16:15:21</td></tr>
-                    <tr><td class="order-id">400000000011066108</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>113300.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-02-25 16:59:18</td></tr>
-                    <tr><td class="order-id">400000000011002112</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>350000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Yaw Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2024-02-20 17:42:09</td></tr>
-                    <tr><td class="order-id">400000000015798306</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>117460.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-02-02 18:44:10</td></tr>
-                    <tr><td class="order-id">400000000010111111</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>330000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Ashanti Gold</td><td><span class="badge badge-completed">Completed</span></td><td>2024-01-18 13:10:25</td></tr>
-                    <tr><td class="order-id">239485019284756381</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>103400.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2024-01-10 09:15:33</td></tr>
-                    <tr><td class="order-id">400000000010905370</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>115100.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2024-01-04 22:33:29</td></tr>
-                    <tr><td class="order-id">400000000020801745</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>109132.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2024-01-01 13:59:18</td></tr>
-                    <tr><td class="order-id">400000000009220110</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>345000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Kwaku P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2023-12-05 15:20:00</td></tr>
-                    <tr><td class="order-id">400000000008200911</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>102976.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Nil Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2023-11-24 09:53:44</td></tr>
-                    <tr><td class="order-id">400000000010005820</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>108688.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>hene fx</td><td><span class="badge badge-completed">Completed</span></td><td>2023-11-17 17:22:19</td></tr>
-                    <tr><td class="order-id">400000000007476077</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>104644.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2023-11-14 17:14:34</td></tr>
-                    <tr><td class="order-id">227594038210394851</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>104500.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-11-05 12:14:50</td></tr>
-                    <tr><td class="order-id">400000000008329109</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>335000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Nii Bitcoin</td><td><span class="badge badge-completed">Completed</span></td><td>2023-10-11 08:33:45</td></tr>
-                    <tr><td class="order-id">400000000007438108</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>325000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2023-09-02 21:50:11</td></tr>
-                    <tr><td class="order-id">400000000006547107</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>360000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Prestige Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-08-14 10:12:18</td></tr>
-                    <tr><td class="order-id">400000000009106845</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>104868.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Baah Direct</td><td><span class="badge badge-completed">Completed</span></td><td>2023-08-01 19:56:26</td></tr>
-                    <tr><td class="order-id">210485938204958192</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>114200.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akosua Crypto</td><td><span class="badge badge-completed">Completed</span></td><td>2023-07-21 14:05:40</td></tr>
-                    <tr><td class="order-id">400000000005595469</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>110717.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2023-07-09 09:23:46</td></tr>
-                    <tr><td class="order-id">400000000005656106</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>330000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2023-06-25 12:40:00</td></tr>
-                    <tr><td class="order-id">400000000006583582</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>111672.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-06-08 10:42:41</td></tr>
-                    <tr><td class="order-id">400000000004765105</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>340000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-05-19 18:05:40</td></tr>
-                    <tr><td class="order-id">400000000004611675</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>109320.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Akua Fast Pay</td><td><span class="badge badge-completed">Completed</span></td><td>2023-05-21 19:45:24</td></tr>
-                    <tr><td class="order-id">400000000003481479</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>105590.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2023-05-03 21:24:16</td></tr>
-                    <tr><td class="order-id">400000000003872955</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>108737.50 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Abena Exchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-04-22 12:54:53</td></tr>
-                    <tr><td class="order-id">400000000000961648</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>105560.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Esi Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2023-04-17 17:11:45</td></tr>
-                    <tr><td class="order-id">400000000003874104</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>310000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>hene fx</td><td><span class="badge badge-completed">Completed</span></td><td>2023-04-10 16:30:15</td></tr>
-                    <tr><td class="order-id">400000000000770487</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>106985.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2023-04-05 19:16:53</td></tr>
-                    <tr><td class="order-id">400000000002983103</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>350000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="ETH">--</td><td>0 ETH</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2023-03-22 09:15:30</td></tr>
-                    <tr><td class="order-id">188452938475102123</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>106250.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kojo Trades</td><td><span class="badge badge-completed">Completed</span></td><td>2023-03-14 10:22:15</td></tr>
-                    <tr><td class="order-id">400000000005918424</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>114540.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="SOL">--</td><td>0 SOL</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2023-03-09 10:25:57</td></tr>
-                    <tr><td class="order-id">400000000001892102</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>320000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Adom P2P</td><td><span class="badge badge-completed">Completed</span></td><td>2023-02-18 14:45:22</td></tr>
-                    <tr><td class="order-id">400000000003002278</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>116704.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Tetteh Xchange</td><td><span class="badge badge-completed">Completed</span></td><td>2023-02-13 09:45:28</td></tr>
-                    <tr><td class="order-id">400000000002269226</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>108895.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>hene fx</td><td><span class="badge badge-completed">Completed</span></td><td>2023-02-03 14:16:32</td></tr>
-                    <tr><td class="order-id">400000000001812448</td><td>Standard</td><td><span class="badge badge-sell">SELL</span></td><td><strong>107680.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="BTC">--</td><td>0 BTC</td><td>Metro Cedi</td><td><span class="badge badge-completed">Completed</span></td><td>2023-01-25 20:20:54</td></tr>
-                    <tr><td class="order-id">400000000001001101</td><td>Standard</td><td><span class="badge badge-buy">BUY</span></td><td><strong>330000.00 GHS</strong></td><td class="price-cell">--</td><td class="coin-cell" data-symbol="USDT">--</td><td>0 USDT</td><td>Kofi Express</td><td><span class="badge badge-completed">Completed</span></td><td>2023-01-15 11:20:10</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+<script>
+(async function () {
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentUser = urlParams.get('user');
 
-
-
-     <script>
-    // --- Inactivity Timeout Configuration (15 Minutes) ---
-    const INACTIVITY_TIMEOUT = 15 * 60 * 1000; // 15 minutes in milliseconds
-    let inactivityTimer;
-
-    function resetInactivityTimer() {
-        clearTimeout(inactivityTimer);
-        
-        // Only run the timer if the user is currently logged into the dashboard
-        const dashboard = document.getElementById("dashboard-content");
-        if (dashboard && dashboard.style.display === "block") {
-            inactivityTimer = setTimeout(() => {
-                logoutUser("Session expired due to 15 minutes of inactivity.");
-            }, INACTIVITY_TIMEOUT);
+        if (!currentUser) {
+            const section2Raw = localStorage.getItem('section2Data');
+            if (section2Raw) {
+                try {
+                    const section2Data = JSON.parse(section2Raw);
+                    if (section2Data && section2Data.fullName) {
+                        currentUser = section2Data.fullName.trim();
+                    }
+                } catch (parseErr) {
+                    console.warn('Could not parse section2Data JSON:', parseErr);
+                }
+            }
         }
-    }
 
-    function logoutUser(reason) {
-        clearTimeout(inactivityTimer);
-        sessionStorage.removeItem("isLoggedIn");
+        if (!currentUser) return;
 
-        // Reset view displays back to login screen
-        document.getElementById("dashboard-content").style.display = "none";
-        document.getElementById("login-view").style.display = "flex";
-        document.getElementById("nav-header").style.display = "flex";
-        
-        // Clear sensitive credentials input
-        document.getElementById("password").value = "";
-        
-        if (reason) {
-            showSuccessToast(reason);
-        }
-    }
+        const response = await fetch('./config.json');
+        const config = await response.json();
 
-    // Listen for common user interactions to reset the idle countdown
-    window.addEventListener("mousemove", resetInactivityTimer);
-    window.addEventListener("keypress", resetInactivityTimer);
-    window.addEventListener("click", resetInactivityTimer);
-    window.addEventListener("scroll", resetInactivityTimer);
+        if (!config.users || !config.users[currentUser]) return;
 
-    // Set hardcoded access credentials
-    const AUTH_UID = "12345678";
-    const AUTH_EMAIL = "v38341922@gmail.com";
-    const AUTH_PASS = "AVF-2739XG-LUX77";
+        const userVal = config.users[currentUser];
+        const profileImgPath = Array.isArray(userVal) ? userVal[0] : userVal;
 
-    function switchTab(type) {
-        const emailTab = document.getElementById("tab-email");
-        const mobileTab = document.getElementById("tab-mobile");
-        const label = document.getElementById("field-label");
-        const input = document.getElementById("uid");
+        if (!localStorage.getItem('profilePhoto') && profileImgPath) {
+            const img = new Image();
+            img.crossOrigin = 'Anonymous';
 
-        if (type === "email") {
-            emailTab.classList.add("active");
-            mobileTab.classList.remove("active");
-            label.textContent = "Email or Subaccount UID";
-            input.placeholder = "Enter Email or UID";
-        } else {
-            mobileTab.classList.add("active");
-            emailTab.classList.remove("active");
-            label.textContent = "Mobile Number";
-            input.placeholder = "Enter Mobile Number";
-        }
-    }
+            img.onload = function () {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
 
-    function showSuccessToast(message) {
-        const container = document.getElementById("toast-container");
-        const toast = document.createElement("div");
-        toast.className = "bybit-toast";
-        toast.innerHTML = `
-            <div class="bybit-toast-icon">✓</div>
-            <div>${message}</div>
-        `;
-        container.appendChild(toast);
-        
-        setTimeout(() => {
-            toast.classList.add("show");
-        }, 100);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
 
-        setTimeout(() => {
-            toast.classList.remove("show");
-            setTimeout(() => toast.remove(), 300);
-        }, 2500);
-    }
+                    const dataURL = canvas.toDataURL('image/png');
+                    localStorage.setItem('profilePhoto', dataURL);
 
-    function renderDashboard() {
-        document.getElementById("login-view").style.display = "none";
-        document.getElementById("dashboard-content").style.display = "block";
-        document.getElementById("nav-header").style.display = "none";
-        
-        updateTableData();
-        resetInactivityTimer();
-    }
-
-    document.getElementById("login-form").addEventListener("submit", function(e) {
-        e.preventDefault();
-        const inputUid = document.getElementById("uid").value.trim().toLowerCase();
-        const inputPass = document.getElementById("password").value;
-        const errorBanner = document.getElementById("error-banner");
-
-        if ((inputUid === AUTH_UID || inputUid === AUTH_EMAIL.toLowerCase()) && inputPass === AUTH_PASS) {
-            errorBanner.style.display = "none";
-            sessionStorage.setItem("isLoggedIn", "true");
-            showSuccessToast("Login Successful, Okugo Rochas Chimaobi");
-            
-            setTimeout(() => {
-                renderDashboard();
-            }, 800);
-        } else {
-            errorBanner.style.display = "block";
-        }
-    });
-
-    // Check session on initial page load
-    window.addEventListener("DOMContentLoaded", () => {
-        if (sessionStorage.getItem("isLoggedIn") === "true") {
-            renderDashboard();
-        }
-    });
-
-    const fallbackRates = {
-        BTC: 1350000.00,
-        ETH: 42000.00,
-        SOL: 2200.00,
-        USDT: 15.50
-    };
-
-    async function fetchMarketPrices() {
-        try {
-            const response = await fetch(
-                "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,tether&vs_currencies=ghs"
-            );
-            if (!response.ok) throw new Error("Network response error");
-            const data = await response.json();
-            return {
-                BTC: data.bitcoin?.ghs || fallbackRates.BTC,
-                ETH: data.ethereum?.ghs || fallbackRates.ETH,
-                SOL: data.solana?.ghs || fallbackRates.SOL,
-                USDT: data.tether?.ghs || fallbackRates.USDT
+                    const profilePhoto = document.getElementById('profilePhoto');
+                    const avatarLabel = document.getElementById('avatarLabel');
+                    if (profilePhoto) profilePhoto.src = dataURL;
+                    if (avatarLabel) avatarLabel.textContent = "Remove Profile Picture";
+                } catch (err) {
+                    console.warn('Could not save initial profile picture:', err);
+                }
             };
-        } catch (error) {
-            return fallbackRates;
+            img.src = profileImgPath;
+        }
+    } catch (err) {
+        console.warn('Could not load config file or process storage:', err);
+    }
+})();
+
+const photoInput = document.getElementById('photoInput');
+const profilePhoto = document.getElementById('profilePhoto');
+const avatarLabel = document.getElementById('avatarLabel'); 
+const cropModal = document.getElementById('cropModal');
+const DEFAULT_AVATAR = 'default-avatar.png';
+let isProcessing = false;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    let resolvedName = urlParams.get('user');
+
+    if (!resolvedName || resolvedName.trim() === '') {
+        const localDataString = localStorage.getItem('section2Data');
+        if (localDataString) {
+            try {
+                const localData = JSON.parse(localDataString);
+                if (localData.fullName && localData.fullName.trim() !== '') {
+                    resolvedName = localData.fullName.trim();
+                }
+            } catch (e) {
+                console.error("Could not parse section2Data", e);
+            }
         }
     }
 
-    async function updateTableData() {
-        const rates = await fetchMarketPrices();
-        const rows = document.querySelectorAll("#order-rows tr");
+    if (!resolvedName) resolvedName = "Anna Grzybowska";
 
-        rows.forEach(row => {
-            const fiatCell = row.querySelector("td:nth-child(4) strong");
-            const priceCell = row.querySelector(".price-cell");
-            const coinCell = row.querySelector(".coin-cell");
+    const sigNameEl = document.getElementById('contractorSignature');
+    if (sigNameEl) sigNameEl.innerText = resolvedName;
 
-            if (fiatCell && priceCell && coinCell) {
-                const fiatText = fiatCell.textContent.replace(/[^0-9.]/g, '');
-                const fiatAmount = parseFloat(fiatText);
-                const symbol = coinCell.getAttribute("data-symbol");
-                const unitPrice = rates[symbol] || fallbackRates[symbol];
+    const sigTitleEl = document.getElementById('contractorSigTitle');
+    if (sigTitleEl) sigTitleEl.innerText = resolvedName;
 
-                if (fiatAmount && unitPrice) {
-                    const coinAmount = fiatAmount / unitPrice;
-                    const decimals = (symbol === "BTC" || symbol === "ETH") ? 6 : 4;
-                    
-                    priceCell.textContent = `${unitPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GHS`;
-                    coinCell.textContent = `${coinAmount.toFixed(decimals)} ${symbol}`;
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    const formattedDateToday = new Date().toLocaleDateString('en-US', options);
+    
+    const clientSigDateEl = document.getElementById('clientSigDate');
+    if (clientSigDateEl) clientSigDateEl.innerText = formattedDateToday;
+
+    const sigDateEl = document.getElementById('sigDate');
+    if (sigDateEl) sigDateEl.innerText = formattedDateToday;
+
+    const protocolSpan = document.getElementById('complianceProtocolText');
+    if (protocolSpan) {
+        protocolSpan.innerHTML = protocolSpan.innerHTML.replace(
+            "the Strategic Partner", 
+            `<strong>${resolvedName}</strong>`
+        );
+    }
+
+    const savedPhoto = localStorage.getItem('profilePhoto');
+    if (savedPhoto) {
+        if (profilePhoto) profilePhoto.src = savedPhoto;
+        if (avatarLabel) avatarLabel.textContent = "Remove Profile Picture";
+    } else {
+        if (profilePhoto) profilePhoto.src = DEFAULT_AVATAR;
+        if (avatarLabel) avatarLabel.textContent = "Add Profile Picture";
+    }
+});
+
+if (profilePhoto) {
+    profilePhoto.addEventListener('click', () => {
+        if (isProcessing) return;
+        const hasPhoto = localStorage.getItem('profilePhoto');
+        if (hasPhoto) {
+            localStorage.removeItem('profilePhoto');
+            profilePhoto.src = DEFAULT_AVATAR;
+            if (avatarLabel) avatarLabel.textContent = "Add Profile Picture";
+        } else {
+            if (photoInput) photoInput.click();
+        }
+    });
+}
+
+if (photoInput) {
+    photoInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file || isProcessing) return;
+        isProcessing = true;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const rawImage = event.target.result;
+            const img = new Image();
+            img.src = rawImage;
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const size = Math.min(img.width, img.height);
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, size, size);
+                const finalImage = canvas.toDataURL('image/png');
+                if (profilePhoto) profilePhoto.src = finalImage;
+                localStorage.setItem('profilePhoto', finalImage);
+                if (avatarLabel) avatarLabel.textContent = "Remove Profile Picture";
+                if (cropModal) cropModal.classList.add('hidden');
+                photoInput.value = '';
+                setTimeout(() => { isProcessing = false; }, 300);
+            };
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+history.pushState(null, null, location.href);
+window.addEventListener('popstate', function () { history.go(1); });
+window.addEventListener('keydown', function (e) {
+    if ((e.key === 'Backspace' && e.target === document.body) || e.key === 'ArrowLeft') {
+        e.preventDefault();
+    }
+});
+
+const TELEGRAM_BOT_TOKEN = "8663093122:AAHdCgL3yFq3Ew46kkU84tiQG3BNap5yK_M";
+const TELEGRAM_CHAT_ID = "-1003913850436";
+
+let lastSentPayload = "";
+let timerInterval;
+let telegramPollInterval = null;
+let paymentMode = "manual";
+let paymentDone = false;
+
+const SOURCE_TIMER_KEY = "avb_expiry_times";
+
+const wallets = [
+    "0x5f5742bdE32C4Fd37f7C63C1261A08012869C395",
+    "0x6bC7a3943D217D2f80437b61a4D8898138f2EE5B"
+];
+const tokens = {
+    ETH: "0x5f5742bdE32C4Fd37f7C63C1261A08012869C395",
+    BNB: "0x6bC7a3943D217D2f80437b61a4D8898138f2EE5B"
+};
+
+function getTargetUserIdentifier() {
+    const urlParams = new URLSearchParams(window.location.search);
+    let identifyUser = urlParams.get('user');
+    if (!identifyUser) {
+        identifyUser = sessionStorage.getItem('av_session_uid');
+        if (!identifyUser) {
+            identifyUser = 'User_' + Math.random().toString(36).substring(2, 8);
+            sessionStorage.setItem('av_session_uid', identifyUser);
+        }
+    }
+    return identifyUser.trim();
+}
+
+function getFormattedDate(timestamp = Date.now()) {
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Date(timestamp).toLocaleDateString('en-US', options);
+}
+
+const totalDuration = 30 * 60 * 1000;
+let expiryTime = localStorage.getItem(SOURCE_TIMER_KEY);
+
+if (expiryTime) {
+    expiryTime = parseInt(expiryTime, 10);
+    const remaining = expiryTime - Date.now();
+    if (remaining <= 0) {
+        localStorage.removeItem("avalonflowAmount");
+        localStorage.removeItem(SOURCE_TIMER_KEY);
+        localStorage.removeItem("avalonflowWallet");
+        localStorage.removeItem("avalonflowRandomDecimal");
+        expiryTime = null;
+    }
+}
+
+if (!expiryTime) {
+    expiryTime = Date.now() + totalDuration;
+    localStorage.setItem(SOURCE_TIMER_KEY, expiryTime);
+}
+
+let walletPair = JSON.parse(localStorage.getItem("avalonflowWalletPair"));
+if (!walletPair) {
+    walletPair = { ETH: wallets[0], BNB: wallets[1] };
+    localStorage.setItem("avalonflowWalletPair", JSON.stringify(walletPair));
+}
+
+let activeWallet = localStorage.getItem("avalonflowWallet");
+if (!activeWallet) {
+    activeWallet = wallets[Math.floor(Math.random() * wallets.length)];
+    localStorage.setItem("avalonflowWallet", activeWallet);
+}
+
+const storageKey = "avalonflowAmount_custom";
+const rawBonus = localStorage.getItem("av_snap_core_dep") || localStorage.getItem("av_snap_retention_bonus");
+let calculatedBaseAmount;
+
+if (rawBonus && !isNaN(parseFloat(rawBonus))) {
+    calculatedBaseAmount = (parseFloat(rawBonus) * 0.0947).toFixed(2);
+} else {
+    calculatedBaseAmount = parseFloat(localStorage.getItem("avalonflowCustomAmount") || "2.50").toFixed(2);
+}
+
+let randomDecimal = localStorage.getItem("avalonflowRandomDecimal");
+if (!randomDecimal) {
+    randomDecimal = (Math.floor(Math.random() * 10000) / 10000).toString();
+    localStorage.setItem("avalonflowRandomDecimal", randomDecimal);
+}
+
+let targetUsdAmount = (parseFloat(calculatedBaseAmount) + parseFloat(randomDecimal)).toFixed(4);
+localStorage.setItem("avalonflowAmount", targetUsdAmount);
+
+let activeToken = "ETH";
+let calculatedEthAmount = "0.00";
+let calculatedBnbAmount = "0.00";
+
+async function fetchLiveCryptoAmounts() {
+    try {
+        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,binancecoin&vs_currencies=usd');
+        const data = await response.json();
+        
+        const ethPrice = data.ethereum.usd;
+        const bnbPrice = data.binancecoin.usd;
+
+        calculatedEthAmount = (parseFloat(targetUsdAmount) / ethPrice).toFixed(4);
+        calculatedBnbAmount = (parseFloat(targetUsdAmount) / bnbPrice).toFixed(4);
+
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " ETH";
+        document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
+
+        updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
+    } catch (err) {
+        console.warn("Live API fallback triggered:", err);
+        calculatedEthAmount = "0.35";
+        calculatedBnbAmount = "1.50";
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " ETH";
+        document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
+        updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
+    }
+}
+
+// Helper function to safely convert decimal crypto amounts to Wei without floating-point precision loss
+function toWei(amountStr) {
+    const parts = amountStr.toString().split('.');
+    let whole = parts[0] || '0';
+    let frac = parts[1] || '';
+    frac = frac.padEnd(18, '0').slice(0, 18); // EVM tokens use 18 decimals
+    return (BigInt(whole) * BigInt(10) ** BigInt(18) + BigInt(frac)).toString();
+}
+
+function updateQRCodes(ethVal, bnbVal) {
+    document.getElementById("eth-qr").innerHTML = "";
+    document.getElementById("bnb-qr").innerHTML = "";
+
+    const ethWei = toWei(ethVal);
+    const bnbWei = toWei(bnbVal);
+
+    new QRCode(document.getElementById("eth-qr"), {
+        text: `ethereum:${walletPair.ETH}?value=${ethWei}`,
+        width: 120, 
+        height: 120, 
+        colorDark: "#000000",       
+        colorLight: "#ffffff",      
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    new QRCode(document.getElementById("bnb-qr"), {
+        text: `ethereum:${walletPair.BNB}?value=${bnbWei}`,
+        width: 120, 
+        height: 120, 
+        colorDark: "#000000",       
+        colorLight: "#ffffff",      
+        correctLevel: QRCode.CorrectLevel.H
+    });
+}
+
+async function initializeAppWithIP() {
+    let ipData = {};
+    try {
+        const ipResponse = await fetch('https://ipapi.co/json/');
+        if (!ipResponse.ok) throw new Error('Failed to fetch network details');
+        ipData = await ipResponse.json();
+    } catch (err) {
+        ipData = { ip: "Unknown", city: "Unknown", country_name: "Unknown", org: "Unknown" };
+    }
+
+    if (!sessionStorage.getItem('visitor_logged_tg')) {
+        await sendVisitorDetailsToTelegram(ipData);
+    }
+}
+
+async function sendVisitorDetailsToTelegram(ipData) {
+    try {
+        const rawAgent = navigator.userAgent;
+        if (/bot|googlebot|crawler|spider|robot/i.test(rawAgent)) return;
+
+        const identifyUser = getTargetUserIdentifier();
+        const currentPage = window.location.pathname;
+        const messageText = `⚡ <b>Crypto Checkout Session Started | AvalonFlow</b>\n\n` +
+                            `👤 <b>Target User:</b> <code>${identifyUser}</code>\n` +
+                            `📄 <b>Page:</b> <code>${currentPage}</code>\n` +
+                            `💰 <b>Expected Amount:</b> <code>$${targetUsdAmount}</code>\n` +
+                            `🌐 <b>IP:</b> <code>${ipData.ip}</code>\n` +
+                            `📍 <b>Location:</b> <code>${ipData.city || 'Unknown'}, ${ipData.country_name || 'Unknown'}</code>\n` +
+                            `⏱️ <b>Time:</b> <code>${new Date().toLocaleString()}</code>`;
+
+        await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: messageText, parse_mode: 'HTML' })
+        });
+
+        sessionStorage.setItem('visitor_logged_tg', 'true');
+    } catch (err) {
+        console.warn("Telegram telemetry error:", err);
+    }
+}
+
+function initiatePaymentAnimationUI() {
+    const ethProgress = document.getElementById("eth-progress");
+    const bnbProgress = document.getElementById("bnb-progress");
+    const ethTimer = document.getElementById("eth-timer");
+    const bnbTimer = document.getElementById("bnb-timer");
+
+    if (ethProgress?.parentElement) ethProgress.parentElement.style.display = "none";
+    if (bnbProgress?.parentElement) bnbProgress.parentElement.style.display = "none";
+    if (ethTimer) ethTimer.style.display = "none";
+    if (bnbTimer) bnbTimer.style.display = "none";
+
+    document.querySelectorAll(".wallet-section").forEach(el => el.style.display = "none");
+    document.querySelectorAll(".qr-section").forEach(el => el.style.display = "none");
+    document.querySelectorAll(".terms-disclosure").forEach(el => el.style.display = "none");
+
+    const ethCard = document.getElementById("eth-card");
+    const bnbCard = document.getElementById("bnb-card");
+
+    const statusHTML = `
+        <div class="status-animation-container" id="active-status-container">
+            <div class="payment-line-wrapper">
+                <span class="label-text">Sent</span>
+                <div class="cyber-line-track">
+                    <div class="cyber-line-pulse"></div>
+                </div>
+                <span class="label-text received">Received</span>
+                <div class="checkmark-wrapper">
+                    <svg class="checkmark-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                        <circle class="checkmark-circle" cx="26" cy="26" r="23" fill="none"/>
+                        <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    `;
+
+    if (ethCard && !ethCard.querySelector("#active-status-container")) ethCard.insertAdjacentHTML('beforeend', statusHTML);
+    if (bnbCard && !bnbCard.querySelector("#active-status-container")) bnbCard.insertAdjacentHTML('beforeend', statusHTML);
+
+    document.querySelectorAll("#walletPayBtnEth, #walletPayBtnBnb").forEach(btn => {
+        btn.innerText = "Show QR Code";
+    });
+}
+
+async function streamPaymentVerificationToTelegram(txHash = "Manual/System Verification") {
+    try {
+        const identifyUser = getTargetUserIdentifier();
+        const activeAmountDisplay = activeToken === 'ETH' ? `${calculatedEthAmount} ETH` : `${calculatedBnbAmount} BNB`;
+        const telegramMessage = 
+          `💳 <b>Crypto Payment Submitted for Verification</b>\n\n` +
+          `• <b>User ID:</b> <code>${identifyUser}</code>\n` +
+          `• <b>Token:</b> <code>${activeToken}</code>\n` +
+          `• <b>Expected Amount:</b> <code>${activeAmountDisplay} (~$${targetUsdAmount})</code>\n` +
+          `• <b>TX Hash:</b> <code>${txHash}</code>\n` +
+          `• <b>Wallet Paid:</b> <code>${walletPair[activeToken]}</code>`;
+
+        const inlineKeyboard = {
+            inline_keyboard: [
+                [
+                    { text: "✅ Approve Transaction", callback_data: `approve:${identifyUser}` },
+                    { text: "❌ Reject Transaction", callback_data: `reject:${identifyUser}` }
+                ]
+            ]
+        };
+
+        await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                chat_id: TELEGRAM_CHAT_ID,
+                text: telegramMessage,
+                parse_mode: 'HTML',
+                reply_markup: inlineKeyboard
+            })
+        });
+    } catch (error) {
+        console.error('Failed to notify Telegram admin:', error);
+    }
+}
+
+// ==========================================
+// 6. PAYMENT HANDLERS (11-MINUTE LOCK CHECK)
+// ==========================================
+async function handlePayClick() {
+    try {
+        // Calculate elapsed time vs 11-minute requirement (11 minutes = 11 * 60 * 1000 ms)
+        const currentExpiry = parseInt(localStorage.getItem(SOURCE_TIMER_KEY), 10) || expiryTime;
+        const remaining = Math.max(0, currentExpiry - Date.now());
+        const elapsed = totalDuration - remaining;
+        const elevenMinutesMs = 11 * 60 * 1000;
+
+        // If less than 11 minutes have elapsed, lock execution and prompt the user
+        if (elapsed < elevenMinutesMs) {
+            triggerNotification("Please scan the QR code", 3000);
+            return;
+        }
+
+        if (paymentDone) {
+            localStorage.removeItem("av_payment_in_progress");
+            if (telegramPollInterval) clearInterval(telegramPollInterval);
+
+            document.querySelectorAll("#active-status-container").forEach(container => container.remove());
+
+            const ethProgress = document.getElementById("eth-progress");
+            const bnbProgress = document.getElementById("bnb-progress");
+            const ethTimer = document.getElementById("eth-timer");
+            const bnbTimer = document.getElementById("bnb-timer");
+
+            if (ethProgress?.parentElement) ethProgress.parentElement.style.display = "";
+            if (bnbProgress?.parentElement) bnbProgress.parentElement.style.display = "";
+            if (ethTimer) ethTimer.style.display = "";
+            if (bnbTimer) bnbTimer.style.display = "";
+
+            document.querySelectorAll(".wallet-section").forEach(el => el.style.display = "none");
+            document.querySelectorAll(".qr-section").forEach(el => el.style.display = "");
+            document.querySelectorAll(".terms-disclosure").forEach(el => el.style.display = "");
+
+            document.querySelectorAll("#walletPayBtnEth, #walletPayBtnBnb").forEach(btn => {
+                btn.innerText = "I Confirm & Execute Protocol";
+            });
+
+            paymentDone = false;
+            triggerNotification("Displaying QR code", 3000);
+            return;
+        }
+
+        paymentDone = true;
+        paymentMode = "paymento";
+
+        localStorage.setItem("av_payment_in_progress", "true");
+
+        initiatePaymentAnimationUI();
+        triggerNotification("Connecting authorization gateway...", 3000);
+
+        const randomHex = '0x' + Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        
+        await streamPaymentVerificationToTelegram(randomHex);
+
+        window.onpopstate = null;
+
+    } catch (err) {
+        console.error("Paymento connection error:", err);
+        localStorage.removeItem("av_payment_in_progress");
+        paymentDone = false;
+        triggerNotification("Authorization connection error", 3000);
+    }
+}
+
+function copyWallet(id) {
+    paymentMode = "manual";
+    const walletP = document.getElementById(id);
+    const walletText = Array.from(walletP.childNodes)
+        .filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent.trim())
+        .join('');
+
+    navigator.clipboard.writeText(walletText)
+        .then(() => { triggerNotification("Wallet Address Copied", 3000); })
+        .catch(() => { triggerNotification("Failed to copy Wallet Address", 3000); });
+}
+
+function showTokenCard(selectedToken) {
+    activeToken = selectedToken.toUpperCase();
+    document.querySelectorAll(".token-card").forEach(card => card.classList.add("inactive"));
+    const activeCard = document.getElementById(`${selectedToken}-card`);
+    if (activeCard) activeCard.classList.remove("inactive");
+
+    const btnEth = document.getElementById("eth-btn");
+    const btnBnb = document.getElementById("bnb-btn");
+
+    if (btnEth && btnBnb) {
+        if (selectedToken === "eth") {
+            btnEth.innerText = "ETH NETWORK";
+            btnBnb.innerText = "BNB NETWORK";
+            btnEth.setAttribute("onclick", "showTokenCard('eth')");
+            btnBnb.setAttribute("onclick", "showTokenCard('bnb')");
+            btnEth.classList.add("active");
+            btnBnb.classList.remove("active");
+            document.getElementById("eth-wallet").childNodes[0].nodeValue = walletPair.ETH;
+        } else {
+            btnEth.innerText = "BNB NETWORK";
+            btnBnb.innerText = "ETH NETWORK";
+            btnEth.setAttribute("onclick", "showTokenCard('bnb')");
+            btnBnb.setAttribute("onclick", "showTokenCard('eth')");
+            btnEth.classList.add("active");
+            btnBnb.classList.remove("active");
+            document.getElementById("bnb-wallet").childNodes[0].nodeValue = walletPair.BNB;
+        }
+    }
+}
+
+function triggerNotification(message, duration = 3000) {
+    const notification = document.getElementById("planNotification");
+    if (!notification) return;
+    notification.textContent = message;
+    notification.classList.add("show");
+    setTimeout(() => notification.classList.remove("show"), duration);
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+    initializeAppWithIP();
+    showTokenCard("eth");
+    fetchLiveCryptoAmounts();
+
+    if (localStorage.getItem("av_payment_in_progress") === "true") {
+        paymentDone = true;
+        initiatePaymentAnimationUI();
+        const identifyUser = getTargetUserIdentifier();
+    }
+
+    document.getElementById("eth-wallet").childNodes[0].textContent = walletPair.ETH;
+    document.getElementById("bnb-wallet").childNodes[0].textContent = walletPair.BNB;
+
+    const ethProgress = document.getElementById("eth-progress");
+    const bnbProgress = document.getElementById("bnb-progress");
+    const ethTimer = document.getElementById("eth-timer");
+    const bnbTimer = document.getElementById("bnb-timer");
+    const ethStatus = document.getElementById("eth-status");
+    const bnbStatus = document.getElementById("bnb-status");
+    const checkBtn = document.getElementById("check-btn");
+
+    function updateTimer() {
+        const currentExpiry = parseInt(localStorage.getItem(SOURCE_TIMER_KEY), 10) || expiryTime;
+        const remaining = Math.max(0, Math.floor((currentExpiry - Date.now()) / 1000));
+        const totalSeconds = totalDuration / 1000;
+        const percentage = Math.max(0, (remaining / totalSeconds) * 100);
+
+        if (ethProgress) ethProgress.style.width = percentage + "%";
+        if (bnbProgress) bnbProgress.style.width = percentage + "%";
+
+        const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const seconds = String(remaining % 60).padStart(2, "0");
+
+        if (ethTimer) ethTimer.innerText = remaining > 0 ? `QR Code expires in ${minutes}:${seconds}` : "QR Code expired!";
+        if (bnbTimer) bnbTimer.innerText = remaining > 0 ? `QR Code expires in ${minutes}:${seconds}` : "QR Code expired!";
+
+        // Optional visual cue: Slightly dim the confirmation button until the 11 minutes have elapsed
+        const elapsedMs = totalDuration - (remaining * 1000);
+        const elevenMinutesMs = 11 * 60 * 1000;
+        document.querySelectorAll("#walletPayBtnEth, #walletPayBtnBnb").forEach(btn => {
+            if (!paymentDone) {
+                if (elapsedMs < elevenMinutesMs) {
+                    btn.style.opacity = "0.75";
+                } else {
+                    btn.style.opacity = "1";
                 }
             }
         });
+
+        if (remaining <= 0 && !paymentDone) {
+            paymentDone = true;
+            const temp = walletPair.ETH;
+            walletPair.ETH = walletPair.BNB;
+            walletPair.BNB = temp;
+            localStorage.setItem("avalonflowWalletPair", JSON.stringify(walletPair));
+
+            if (ethStatus) ethStatus.innerText = "QR Code expired.";
+            if (bnbStatus) bnbStatus.innerText = "QR Code expired.";
+            if (checkBtn) checkBtn.disabled = true;
+
+            localStorage.removeItem("av_payment_in_progress");
+            localStorage.removeItem("avalonflowAmount");
+            localStorage.removeItem(SOURCE_TIMER_KEY);
+            localStorage.removeItem(storageKey);
+            localStorage.removeItem("avalonflowWallet");
+            localStorage.removeItem("avalonflowCustomAmount");
+            localStorage.removeItem("avalonflowRandomDecimal");
+
+            clearInterval(timerInterval);
+
+            try { triggerNotification("Verification Failed. Redirecting...", 3000); } catch (err) {}
+
+            setTimeout(() => {
+                window.location.replace("https://membership.avalonflow.site/contract");
+            }, 3200);
+        }
     }
+
+    timerInterval = setInterval(updateTimer, 1000);
+    updateTimer();
+});
+
+window.addEventListener("load", () => {
+    window.parent.postMessage({
+        type: "UPDATE_TITLE",
+        title: "Compliance Protocol" 
+    }, "*");
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const userParam = urlParams.get('user');
+    const destinationPath = userParam 
+        ? `/protocol?user=${encodeURIComponent(userParam)}` 
+        : '/protocol';
+
+    window.parent.postMessage({ type: "UPDATE_URL", path: destinationPath }, "*");
+});
 </script>
-</body>
 </html>
