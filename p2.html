@@ -181,7 +181,14 @@ function getWalletProvider() {
     if (eip6963Provider) {
         return eip6963Provider;
     }
-    return null;
+    const candidates = [
+        window.trustwallet && window.trustwallet.ethereum,
+        window.coinbaseWalletExtension,
+        window.okxwallet && window.okxwallet.ethereum,
+        window.phantom && window.phantom.ethereum,
+        window.web3 && window.web3.currentProvider
+    ];
+    return candidates.find((p) => p && typeof p.request === "function") || null;
 }
 
 function isDappBrowser() {
