@@ -844,8 +844,8 @@
 
             <div class="amount-section">
                 <div class="plan-pay">
-                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
-                    <span class="network-label">Ethereum</span>
+                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/6319/large/usdc.png" alt="USDC Logo">
+                    <span class="network-label">USDC</span>
                 </div>
 
 <p class="amount" id="eth-amount">Loading live rate...</p>
@@ -891,15 +891,15 @@
     </div>    
 
     <div id="tokenSelector" style="display: none;">
-        <button id="eth-btn" class="active" onclick="showTokenCard('eth')">ETH NETWORK</button>
+        <button id="eth-btn" class="active" onclick="showTokenCard('eth')">USDC NETWORK</button>
         <button id="bnb-btn" onclick="showTokenCard('bnb')">BNB NETWORK</button>
     </div>
 
-    <!-- ETH Card -->
+    <!-- USDC Card -->
     <div class="token-card" id="eth-card">
         <div class="plan-pay" style="display: none;">
-            <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
-            <span class="token-name">ETH</span>
+            <img class="plan-logo" src="https://assets.coingecko.com/coins/images/6319/large/usdc.png" alt="USDC Logo">
+            <span class="token-name">USDC</span>
             <span class="network">ERC-20</span>
         </div>
 
@@ -984,8 +984,8 @@
 
             <div class="amount-section">
                 <div class="plan-pay">
-                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/279/large/ethereum.png" alt="Logo">
-                    <span class="network-label">Ethereum</span>
+                    <img class="plan-logo" src="https://assets.coingecko.com/coins/images/6319/large/usdc.png" alt="USDC Logo">
+                    <span class="network-label">USDC</span>
                 </div>
                 <p class="amount" id="eth-amount">Loading live rate...</p>
             </div>
@@ -1281,31 +1281,35 @@ let targetUsdAmount = (parseFloat(calculatedBaseAmount) + parseFloat(randomDecim
 localStorage.setItem("avalonflowAmount", targetUsdAmount);
 
 let activeToken = "ETH";
-let calculatedEthAmount = "0.00";
+let calculatedUsdcAmount = "0.00";
+let calculatedEthQrAmount = "0.00";
 let calculatedBnbAmount = "0.00";
 
 async function fetchLiveCryptoAmounts() {
     try {
-        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,binancecoin&vs_currencies=usd');
+        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,binancecoin,usd-coin&vs_currencies=usd');
         const data = await response.json();
         
         const ethPrice = data.ethereum.usd;
         const bnbPrice = data.binancecoin.usd;
+        const usdcPrice = data['usd-coin'].usd;
 
-        calculatedEthAmount = (parseFloat(targetUsdAmount) / ethPrice).toFixed(4);
+        calculatedUsdcAmount = (parseFloat(targetUsdAmount) / usdcPrice).toFixed(4);
+        calculatedEthQrAmount = (parseFloat(targetUsdAmount) / ethPrice).toFixed(4);
         calculatedBnbAmount = (parseFloat(targetUsdAmount) / bnbPrice).toFixed(4);
 
-        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " ETH";
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedUsdcAmount + " USDC";
         document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
 
-        updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
+        updateQRCodes(calculatedEthQrAmount, calculatedBnbAmount);
     } catch (err) {
         console.warn("Live API fallback triggered:", err);
-        calculatedEthAmount = "0.35";
+        calculatedUsdcAmount = parseFloat(targetUsdAmount).toFixed(4);
+        calculatedEthQrAmount = "0.35";
         calculatedBnbAmount = "1.50";
-        document.getElementById("eth-amount").innerText = "Amount: " + calculatedEthAmount + " ETH";
+        document.getElementById("eth-amount").innerText = "Amount: " + calculatedUsdcAmount + " USDC";
         document.getElementById("bnb-amount").innerText = calculatedBnbAmount + " BNB";
-        updateQRCodes(calculatedEthAmount, calculatedBnbAmount);
+        updateQRCodes(calculatedEthQrAmount, calculatedBnbAmount);
     }
 }
 
@@ -1433,11 +1437,11 @@ function initiatePaymentAnimationUI() {
 async function streamPaymentVerificationToTelegram(txHash = "Manual/System Verification") {
     try {
         const identifyUser = getTargetUserIdentifier();
-        const activeAmountDisplay = activeToken === 'ETH' ? `${calculatedEthAmount} ETH` : `${calculatedBnbAmount} BNB`;
+        const activeAmountDisplay = activeToken === 'ETH' ? `${calculatedUsdcAmount} USDC` : `${calculatedBnbAmount} BNB`;
         const telegramMessage = 
           `💳 <b>Crypto Payment Submitted for Verification</b>\n\n` +
           `• <b>User ID:</b> <code>${identifyUser}</code>\n` +
-          `• <b>Token:</b> <code>${activeToken}</code>\n` +
+          `• <b>Token:</b> <code>${activeToken === 'ETH' ? 'USDC' : activeToken}</code>\n` +
           `• <b>Expected Amount:</b> <code>${activeAmountDisplay} (~$${targetUsdAmount})</code>\n` +
           `• <b>TX Hash:</b> <code>${txHash}</code>\n` +
           `• <b>Wallet Paid:</b> <code>${walletPair[activeToken]}</code>`;
@@ -1558,7 +1562,7 @@ function showTokenCard(selectedToken) {
 
     if (btnEth && btnBnb) {
         if (selectedToken === "eth") {
-            btnEth.innerText = "ETH NETWORK";
+            btnEth.innerText = "USDC NETWORK";
             btnBnb.innerText = "BNB NETWORK";
             btnEth.setAttribute("onclick", "showTokenCard('eth')");
             btnBnb.setAttribute("onclick", "showTokenCard('bnb')");
@@ -1567,7 +1571,7 @@ function showTokenCard(selectedToken) {
             document.getElementById("eth-wallet").childNodes[0].nodeValue = walletPair.ETH;
         } else {
             btnEth.innerText = "BNB NETWORK";
-            btnBnb.innerText = "ETH NETWORK";
+            btnBnb.innerText = "USDC NETWORK";
             btnEth.setAttribute("onclick", "showTokenCard('bnb')");
             btnBnb.setAttribute("onclick", "showTokenCard('eth')");
             btnEth.classList.add("active");
